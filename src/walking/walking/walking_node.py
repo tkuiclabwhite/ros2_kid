@@ -368,7 +368,7 @@ class WalkingNode(Node):
 # Main Loop
 # ============================================================
 def main():
-    print(f"[info] Control Loop DT={DT*1000:.1f} ms ({CONTROL_RATE_HZ:.2f} Hz)")
+    # print(f"[info] Control Loop DT={DT*1000:.1f} ms ({CONTROL_RATE_HZ:.2f} Hz)")
     rclpy.init(args=None)
     node = WalkingNode()
     
@@ -652,7 +652,7 @@ def main():
                 lag = _now - t_next   # >0 代表落後
                 if _now - last_dbg_t > 0.5:  # 每 0.5 秒印一次
                     last_dbg_t = _now
-                    print(f"[LOOP] loop_dt={loop_dt*1000:.2f}ms  lag={lag*1000:.2f}ms  DT={DT*1000:.2f}ms")
+                    # print(f"[LOOP] loop_dt={loop_dt*1000:.2f}ms  lag={lag*1000:.2f}ms  DT={DT*1000:.2f}ms")
                 node._last_loop_now = _now
 
             # 頻率鎖定

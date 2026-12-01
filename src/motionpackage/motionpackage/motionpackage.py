@@ -10,6 +10,7 @@ from std_msgs.msg import Bool, Int16, Int16MultiArray, String
 from tku_msgs.msg import InterfaceSend2Sector, SaveMotion, SingleMotorData
 from tku_msgs.srv import CheckSector, ReadMotion, TorqueState
 from rcl_interfaces.msg import SetParametersResult
+from std_srvs.srv import Trigger
 
 import configparser
 import json
@@ -104,14 +105,13 @@ class MotionNode(Node):
 
         # --- Undo / Redo ---
         self._undo_speed = 50
-        self._max_history = 20
-        self._history_stack = []   # entries: {'state': {motor_id: pos}, 'label': str}
+        self._max_history = 50     # MotionList 會展開成多筆，上限放寬
+        self._history_stack = []   # entries: 見 _push_history()
         self._future_stack = []
         self._in_motion_list = False
         self._executing_sector_id = "?"
+        self._ml_sub_label = None  # MotionList 執行中：目前這一步的子 sector 編號
         self._orig_ep_ref  = None
-        self._orig_eml_ref = None
-        self._ml_step_captures = None
 
         self.history_state_pub = self.create_publisher(Int16MultiArray, '/package/HistoryState', 10)
         self.undo_status_pub   = self.create_publisher(String, '/package/UndoRedoStatus', 10)
@@ -119,6 +119,8 @@ class MotionNode(Node):
         self.create_subscription(Bool, '/package/Undo', self.cb_undo, 10)
         self.create_subscription(Bool, '/package/Redo', self.cb_redo, 10)
         self.create_subscription(Bool, '/package/ClearHistory', self.cb_clear_history, 10)
+        # 新開的 Motion 網頁連上時呼叫一次，拿回目前的 history（topic 只在有變化時才發，新網頁收不到）
+        self.create_service(Trigger, '/package/GetHistory', self.cb_get_history)
 
         # 重建 /package/Sector 訂閱，在執行前記錄 sector 名稱
         self.destroy_subscription(self.sector_execute_sub)
@@ -129,55 +131,33 @@ class MotionNode(Node):
         self.sector_execute_sub = self.create_subscription(
             Int16, '/package/Sector', _track_and_execute, QoSProfile(depth=1000))
 
+        # 每執行一個姿勢（Relative / Absolute）就記一筆 history。
+        # MotionList 不另外記一整筆，而是展開：清單裡每個子 sector 各記一筆，
+        # undo / redo 一次只退 / 進一步，label 寫成「Sector 12 › 5」。
         _orig_ep = self.execute_pose
         self._orig_ep_ref = _orig_ep
         def _wrapped_ep(data, mode, trigger_callback=True):
-            if not self._in_motion_list:
-                self._push_history(mode=mode, exec_data=list(data))
-                self._future_stack.clear()
-                self._publish_history_state()
+            if self._in_motion_list and self._ml_sub_label is not None:
+                label = f"{self._executing_sector_id} › {self._ml_sub_label}"
             else:
-                # MotionList 執行中：記錄每個子 sector 執行前的狀態與資料
-                if self._ml_step_captures is not None:
-                    self._ml_step_captures.append({
-                        '': 242 if mode == 'ABSOLUTE' else 243,
-                        'data':      list(data),
-                        'pre_state': dict(self.last_goals),
-                    })
+                label = self._executing_sector_id
+            self._push_history(mode=mode, exec_data=list(data), label=label)
+            self._future_stack.clear()
             _orig_ep(data, mode, trigger_callback)
-            if not self._in_motion_list and self._history_stack:
+            if self._history_stack:
                 speeds = {i + 1: data[i * 2] for i in range(len(data) // 2)}
                 self._history_stack[-1]['speeds'] = speeds
+            self._publish_history_state()
         self.execute_pose = _wrapped_ep
 
         _orig_eml = self.execute_motion_list
-        self._orig_eml_ref = _orig_eml
         def _wrapped_eml(data):
-            self._push_history(motion_data=data)
-            self._future_stack.clear()
-            self._publish_history_state()
             self._in_motion_list = True
-            self._ml_step_captures = []
-            _orig_eml(data)
-            captures = list(self._ml_step_captures)
-            self._ml_step_captures = None
-            self._in_motion_list = False
-            # 把 capture 到的每步資料與 motion_data 裡的 delay 配對
-            undo_steps = []
-            cap_idx = 0
-            for i in range(0, len(data), 2):
-                if i + 1 >= len(data): break
-                sec_id_str = str(data[i])
-                delay_ms   = data[i + 1]
-                if sec_id_str == '0':
-                    continue
-                if sec_id_str in self.saved_sectors and cap_idx < len(captures):
-                    step = captures[cap_idx]
-                    step['delay_ms'] = delay_ms
-                    undo_steps.append(step)
-                    cap_idx += 1
-            if self._history_stack:
-                self._history_stack[-1]['undo_steps'] = undo_steps
+            try:
+                _orig_eml(data)
+            finally:
+                self._in_motion_list = False
+                self._ml_sub_label = None
         self.execute_motion_list = _wrapped_eml
 
     # ==========================================================
@@ -817,7 +797,12 @@ class MotionNode(Node):
                 self.get_logger().info(" -> 遇到 ID 0，跳過動作")
             elif sec_id in self.saved_sectors:
                 rec = self.saved_sectors[sec_id]
-                self.execute_pose(rec['data'], "ABSOLUTE" if rec['opcode']==242 else "RELATIVE", False)
+                if rec['opcode'] == 244:
+                    # MotionList 裡又放 MotionList：清單資料不是姿勢，當姿勢執行會讓馬達亂動，直接跳過
+                    self.get_logger().warn(f" -> [警告] Sector {sec_id} 是 MotionList，不支援巢狀，跳過！")
+                else:
+                    self._ml_sub_label = sec_id   # 給 history 的 label 用（Sector 12 › 5）
+                    self.execute_pose(rec['data'], "ABSOLUTE" if rec['opcode']==242 else "RELATIVE", False)
             else:
                 self.get_logger().warn(f" -> [警告] 找不到 Sector ID: {sec_id}，跳過！")
 
@@ -874,45 +859,39 @@ class MotionNode(Node):
     # ==========================================================
     # Undo / Redo
     # ==========================================================
-    def _push_history(self, motion_data=None, mode=None, exec_data=None):
+    def _push_history(self, mode, exec_data, label):
+        # 每筆都是單一姿勢（MotionList 已在 _wrapped_ep 展開成多筆）
         entry = {
-            'state':       dict(self.last_goals),
-            'label':       self._executing_sector_id,
-            'speeds':      {},
-            'type':        'motion_list' if motion_data is not None else 'pose',
-            'motion_data': list(motion_data) if motion_data is not None else None,
-            'exec_mode':   mode,
-            'exec_data':   exec_data,
-            'undo_steps':  None,
+            'state':     dict(self.last_goals),   # 執行前的刻度（Absolute undo 用）
+            'label':     label,
+            'speeds':    {},
+            'exec_mode': mode,                    # 'ABSOLUTE' / 'RELATIVE'
+            'exec_data': exec_data,               # 原始 [速度, 刻度, ...]（Relative undo、redo 用）
         }
         self._history_stack.append(entry)
         if len(self._history_stack) > self._max_history:
             self._history_stack.pop(0)
 
-    def _undo_motion_list(self, undo_steps):
-        for step in reversed(undo_steps):
-            if step['opcode'] == 243:  # Relative：反向 delta，固定 undo 速度
-                data = step['data']
-                reverse_data = []
-                for i in range(len(data) // 2):
-                    reverse_data.extend([self._undo_speed, -data[i * 2 + 1]])
-                self._orig_ep_ref(reverse_data, 'RELATIVE', False)
-            else:                      # Absolute：還原到該步執行前的刻度
-                self._restore_state(step['pre_state'])
-            time.sleep(max(0.05, step['delay_ms'] / 1000.0))
+    def _history_info(self):
+        return {
+            'history': [e['label'] for e in self._history_stack],
+            'future':  [e['label'] for e in self._future_stack]
+        }
 
     def _publish_history_state(self):
         msg = Int16MultiArray()
         msg.data = [len(self._history_stack), len(self._future_stack)]
         self.history_state_pub.publish(msg)
 
-        info = {
-            'history': [e['label'] for e in self._history_stack],
-            'future':  [e['label'] for e in self._future_stack]
-        }
         info_msg = String()
-        info_msg.data = json.dumps(info)
+        info_msg.data = json.dumps(self._history_info())
         self.history_info_pub.publish(info_msg)
+
+    def cb_get_history(self, request, response):
+        # 回傳格式跟 /package/HistoryInfo 一樣：{"history": [...], "future": [...]}
+        response.success = True
+        response.message = json.dumps(self._history_info())
+        return response
 
     def cb_undo(self, _msg):
         if not self._history_stack:
@@ -920,18 +899,13 @@ class MotionNode(Node):
             return
         prev_entry = self._history_stack.pop()
         self._future_stack.append({
-            'state':       dict(self.last_goals),
-            'label':       prev_entry['label'],
-            'speeds':      prev_entry.get('speeds', {}),
-            'type':        prev_entry.get('type', 'pose'),
-            'motion_data': prev_entry.get('motion_data'),
-            'exec_mode':   prev_entry.get('exec_mode'),
-            'exec_data':   prev_entry.get('exec_data'),
-            'undo_steps':  prev_entry.get('undo_steps'),
+            'state':     dict(self.last_goals),
+            'label':     prev_entry['label'],
+            'speeds':    prev_entry.get('speeds', {}),
+            'exec_mode': prev_entry.get('exec_mode'),
+            'exec_data': prev_entry.get('exec_data'),
         })
-        if prev_entry.get('type') == 'motion_list' and prev_entry.get('undo_steps'):
-            self._undo_motion_list(prev_entry['undo_steps'])
-        elif prev_entry.get('exec_mode') == 'RELATIVE' and prev_entry.get('exec_data'):
+        if prev_entry.get('exec_mode') == 'RELATIVE' and prev_entry.get('exec_data'):
             data = prev_entry['exec_data']
             reverse_data = []
             for i in range(len(data) // 2):
@@ -952,20 +926,13 @@ class MotionNode(Node):
             return
         next_entry = self._future_stack.pop()
         self._history_stack.append({
-            'state':       dict(self.last_goals),
-            'label':       next_entry['label'],
-            'speeds':      next_entry.get('speeds', {}),
-            'type':        next_entry.get('type', 'pose'),
-            'motion_data': next_entry.get('motion_data'),
-            'exec_mode':   next_entry.get('exec_mode'),
-            'exec_data':   next_entry.get('exec_data'),
-            'undo_steps':  next_entry.get('undo_steps'),
+            'state':     dict(self.last_goals),
+            'label':     next_entry['label'],
+            'speeds':    next_entry.get('speeds', {}),
+            'exec_mode': next_entry.get('exec_mode'),
+            'exec_data': next_entry.get('exec_data'),
         })
-        if next_entry.get('type') == 'motion_list' and next_entry.get('motion_data'):
-            self._in_motion_list = True
-            self._orig_eml_ref(next_entry['motion_data'])
-            self._in_motion_list = False
-        elif next_entry.get('exec_data') and next_entry.get('exec_mode'):
+        if next_entry.get('exec_data') and next_entry.get('exec_mode'):
             # Relative / Absolute redo：用原始 data 重新執行（原始速度）
             self._orig_ep_ref(next_entry['exec_data'], next_entry['exec_mode'], False)
         else:

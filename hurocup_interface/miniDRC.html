@@ -890,8 +890,8 @@
         document.onkeydown = getKeyboard;
 		const presetValues = {
 			1: { x: 0, y: 0, theta: 0 },         // Continuous
-			2: { x: 20000, y: 0, theta: 0 },     // LC_up
-			3: { x: 19000, y: 0, theta: 0 }      // LC_down
+			2: { x: 20000, y: 0, theta: 0 },     // SR_up
+			3: { x: 19000, y: 0, theta: 0 }      // SR_down
 		};
         function getKeyboard(e) {
 			// console.log(window.event.keyCode)
@@ -1073,7 +1073,7 @@
 		}
 
 		function _statetypeToWalkingMode(st) {
-			// miniDRC uses statetype 1/2/3 for Continuous/LC_up/LC_down
+			// miniDRC uses statetype 1/2/3 for Continuous/SR_up/SR_down
 			// but the robot protocol uses 0/1/2 (matching WalkingInterface)
 			if (st === 1) return 0;
 			if (st === 2) return 1;
@@ -2057,7 +2057,7 @@
 					</div>
 
 					<div id="walking-section-lu" style="display:none;">
-						<div style="color:#aaa; font-weight:bold; margin:4px 0 2px 0; border-bottom:1px solid #555; padding-bottom:2px;">LC_up Step</div>
+						<div style="color:#aaa; font-weight:bold; margin:4px 0 2px 0; border-bottom:1px solid #555; padding-bottom:2px;">SR_up Step</div>
 						<table style="width:100%; border-spacing:2px 3px; font-size:11px;">
 							<tr>
 								<td style="width:68px;">com_y_swing</td><td><input type="text" id="lucom_y_swing" style="width:52px;" value="0"></td>
@@ -2087,7 +2087,7 @@
 					</div>
 
 					<div id="walking-section-ld" style="display:none;">
-						<div style="color:#aaa; font-weight:bold; margin:4px 0 2px 0; border-bottom:1px solid #555; padding-bottom:2px;">LC_down Step</div>
+						<div style="color:#aaa; font-weight:bold; margin:4px 0 2px 0; border-bottom:1px solid #555; padding-bottom:2px;">SR_down Step</div>
 						<table style="width:100%; border-spacing:2px 3px; font-size:11px;">
 							<tr>
 								<td style="width:68px;">com_y_swing</td><td><input type="text" id="ldcom_y_swing" style="width:52px;" value="0"></td>
@@ -2122,8 +2122,8 @@
             <div style="margin-right: 50px;margin-top: 450px;" id="walking"align="left">
 				<p></p>
 				<input type="radio" name="gender" value="Continuous" onclick="ContinuousFun()" checked="checked"> Continuous
-				<input type="radio" name="gender" value="LC_up" onclick="LC_upFun()"> LC_up
-				<input type="radio" name="gender" value="LC_down" onclick="LC_downFun()"> LC_down<p></p>
+				<input type="radio" name="gender" value="SR_up" onclick="LC_upFun()"> SR_up
+				<input type="radio" name="gender" value="SR_down" onclick="LC_downFun()"> SR_down<p></p>
                 <tr>
                     <tr>
                         <td>X</td>

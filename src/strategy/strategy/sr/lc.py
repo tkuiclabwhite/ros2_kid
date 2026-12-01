@@ -15,7 +15,7 @@ import threading
 import cv2
 from rclpy.executors import MultiThreadedExecutor
 from rclpy.node import Node
-from strategy.lc.calculate_edge import deep_calculate
+from strategy.sr.calculate_edge import deep_calculate
 
 
 

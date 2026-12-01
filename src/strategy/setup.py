@@ -28,12 +28,11 @@ setup(
             'bb  = strategy.bb.bb:main',
             'sp  = strategy.sp.sp:main',
             'obs = strategy.obs.obs:main',
-            'sr  = strategy.sr.sr:main',
+            'sr  = strategy.sr.sr:main',      # 斯巴達：sr [lc|bm]，不加預設 lc
+            'rc  = strategy.rc.rc:main',      # 攀岩
             'wl  = strategy.wl.wl:main',
             'mar = strategy.mar.mar:main',
             'mar1 = strategy.mar.mar1:main',
-            'bm = strategy.bm.bm:main',
-            'lc = strategy.lc.lc:main',
             'us = strategy.us.us:main',
             'yolo = strategy.mar.ros2_engine_inference:main',
             'yolo2 = strategy.mar.visualization:main',
@@ -44,7 +43,7 @@ setup(
             'nav = strategy.mar.navigation_node:main',
             'hahafinal = strategy.mar.hahafinal:main',
             'newmar = strategy.mar.newmar:main',
-            'mp = strategy.lc.mp:main',
+            'mp = strategy.sr.mp:main',
             'wl_tui  = strategy.wl.wl_new:main',
             'us_new = strategy.us.us_new:main',
             'trace = strategy.us.trace_ball_stop:main',

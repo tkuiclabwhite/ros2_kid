@@ -239,10 +239,9 @@ git_sync.sh
          NICKNAMES=(
              ["ar"]="src/strategy/strategy/ar"
              ["bb"]="src/strategy/strategy/bb"
-             ["bm"]="src/strategy/strategy/bm"
-             ["lc"]="src/strategy/strategy/lc"
              ["mar"]="src/strategy/strategy/mar"
              ["obs"]="src/strategy/strategy/obs"
+             ["rc"]="src/strategy/strategy/rc"
              ["sp"]="src/strategy/strategy/sp"
              ["sr"]="src/strategy/strategy/sr"
              ["wl"]="src/strategy/strategy/wl"
@@ -528,10 +527,9 @@ git_push.sh（小黑專用）
    NICKNAMES=(
        ["ar"]="src/strategy/strategy/ar"
        ["bb"]="src/strategy/strategy/bb"
-       ["bm"]="src/strategy/strategy/bm"
-       ["lc"]="src/strategy/strategy/lc"
        ["mar"]="src/strategy/strategy/mar"
        ["obs"]="src/strategy/strategy/obs"
+       ["rc"]="src/strategy/strategy/rc"
        ["sp"]="src/strategy/strategy/sp"
        ["sr"]="src/strategy/strategy/sr"
        ["wl"]="src/strategy/strategy/wl"

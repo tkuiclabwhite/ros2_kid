@@ -1,1 +1,1 @@
-window.currentStrategy = "sr/Parameter";
+window.currentStrategy = "rc/Parameter";

@@ -48,11 +48,12 @@ class StrategyProcessManager:
     def current_name(self) -> Optional[str]:
         return self._current.name if self.is_running() else None
 
-    def start(self, name: str, ros2_pkg: str, ros2_exec: str):
+    def start(self, name: str, ros2_pkg: str, ros2_exec: str, *args: str):
         if self.is_running():
             self.stop()
 
-        cmd = ["ros2", "run", ros2_pkg, ros2_exec]
+        # args：子指令，例如 sr 的 lc / bm
+        cmd = ["ros2", "run", ros2_pkg, ros2_exec, *args]
 
         # stdout/stderr -> terminal (方便你看策略 log)
         popen = subprocess.Popen(
@@ -346,11 +347,11 @@ class API(Node):
             "bb": ("strategy", "bb"),
             "sp": ("strategy", "sp"),
             "obs": ("strategy", "obs"),
-            "sr": ("strategy", "sr"),
+            "sr": ("strategy", "sr", "lc"),   # 斯巴達：上下板
+            "bm": ("strategy", "sr", "bm"),   # 斯巴達：平衡木
+            "rc": ("strategy", "rc"),         # 攀岩
             "wl": ("strategy", "wl"),
             "mar": ("strategy", "mar"),
-            "bm": ("strategy", "bm"),
-            "lc": ("strategy", "lc"),
             "us": ("strategy", "us"),
         }
 
@@ -514,9 +515,9 @@ class API(Node):
             self._publish_strategy_status("error")
             return
 
-        pkg, exe = self._strategy_map[name]
+        pkg, exe, *args = self._strategy_map[name]
         try:
-            self._mgr.start(name=name, ros2_pkg=pkg, ros2_exec=exe)
+            self._mgr.start(name, pkg, exe, *args)
             self.get_logger().info(f"[strategy] started: {name}")
             self._publish_strategy_status("running")
         except Exception as e:

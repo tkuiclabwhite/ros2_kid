@@ -177,8 +177,8 @@ walking
 
 **特殊模式：**\ （KID 限定）
 
-- ``walking_mode = 1``：上板（LC_up）步態，使用貝茲曲線足端軌跡
-- ``walking_mode = 2``：下板（LC_down）步態，L 型路徑防刮邊緣
+- ``walking_mode = 1``：上板（SR_up）步態，使用貝茲曲線足端軌跡
+- ``walking_mode = 2``：下板（SR_down）步態，L 型路徑防刮邊緣
 
 **訂閱 / 發布：**\ （KID / ADULT 相同）
 

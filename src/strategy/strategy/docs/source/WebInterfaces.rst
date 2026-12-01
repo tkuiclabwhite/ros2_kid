@@ -20,7 +20,7 @@
 
 左上角的 Strategy 框顯示目前載入的策略名稱，訂閱自 ``/locationBack`` 話題，連線後自動更新。
 
-正常狀態顯示策略簡稱（例如 ``us``、``ar``、``lc``）；未連線時顯示 ``---``。
+正常狀態顯示策略簡稱（例如 ``us``、``ar``、``sr``）；未連線時顯示 ``---``。
 
 .. _shared-address:
 
@@ -444,7 +444,7 @@ ImageProcessInterface
 
    .. tab:: 小人型 (KID)
 
-      ``us``\ （足球）、``ar``\ （射箭）、``bb``\ （籃球）、``sp``\ （競走）、``obs``\ （避障）、``sr``\ （斯巴達）、``wl``\ （舉重）、``mar``\ （馬拉松）、``bm``\ （平衡木）、``lc``\ （上下板）
+      ``us``\ （足球）、``ar``\ （射箭）、``bb``\ （籃球）、``sp``\ （競走）、``obs``\ （避障）、``sr``\ （斯巴達：上下板、平衡木共用）、``rc``\ （攀岩）、``wl``\ （舉重）、``mar``\ （馬拉松）
 
    .. tab:: 大人型 (ADULT)
 
@@ -1691,13 +1691,9 @@ WalkingInterface
           <a class="area-overlay" href="#walking-params"
             style="top:37.75%;left:60%;width:18.5%;height:17.25%;color:#ffcc00"></a>
 
-          <!-- Save -->
-          <a class="area-overlay" href="#walking-save"
-            style="top:55.4%;left:64.85%;width:4.3%;height:4.3%;color:#ffcc00"></a>
-
-          <!-- Send Gait -->
+          <!-- Send Gait（Save 按鈕已隱藏，送出時自動存檔） -->
           <a class="area-overlay" href="#walking-send"
-            style="top:55.4%;left:69.2%;width:4.3%;height:4.3%;color:#ffcc00"></a>
+            style="top:55.4%;left:67.05%;width:4.25%;height:4.25%;color:#ffcc00"></a>
 
           <!-- 站姿 + Send Posture -->
           <a class="area-overlay" href="#walking-posture"
@@ -1860,7 +1856,7 @@ Walking Mode 調整
 選擇步態模式的單選按鈕。切換模式後會自動呼叫 `Load`_ 重新載入對應參數。
 
 .. important::
-   **兩台的模式不同。** 小人型是上下板（LC），大人型是斯巴達障礙（SR）。
+   **兩台的模式不同。** 小人型只有 ``SR_up`` / ``SR_down``\ ，大人型另外有 ``SR_Continuous``\ 。
 
 .. tabs::
 
@@ -1876,14 +1872,14 @@ Walking Mode 調整
          * - ``Continuous``
            - 0
            - 平地連續行走（預設）
-         * - ``LC_up``
+         * - ``SR_up``
            - 1
            - 上板步態
-         * - ``LC_down``
+         * - ``SR_down``
            - 2
            - 下板步態
 
-      ``LC_up`` / ``LC_down`` **只有目前策略是 lc 時才會顯示**\ ，其他策略只看得到 ``Continuous``\ 。
+      ``SR_up`` / ``SR_down`` **只有目前策略是 sr 時才會顯示**\ ，其他策略只看得到 ``Continuous``\ 。
 
    .. tab:: 大人型 (ADULT)
 
@@ -1949,7 +1945,7 @@ Generate
 啟動或切換步行狀態，並發布當前方向指令。
 
 - **連續模式**：作為開關，第一次點擊發送 ``1``\ （開始），再次點擊發送 ``0``\ （停止）。
-- **單步模式（LC_up/LC_down）**：每次點擊均發送 ``1``，執行一次步行動作。
+- **單步模式（SR_up/SR_down）**：每次點擊均發送 ``1``，執行一次步行動作。
 
 .. _walking-direction:
 
@@ -2072,8 +2068,8 @@ Continuous Step（平地連續步態）
 上下板 / 障礙步態
 """""""""""""""""
 
-小人型是 **LC_up / LC_down**\ （上下板），大人型是
-**SR_up / SR_down / SR_Continuous**\ （斯巴達障礙）。
+小人型是 **SR_up / SR_down**\ （上下板），大人型是
+**SR_up / SR_down / SR_Continuous**\ 。
 
 .. list-table::
    :header-rows: 1
@@ -2088,7 +2084,7 @@ Continuous Step（平地連續步態）
      - ✓
      - ✓
    * - ``width_size``
-     - 同平地（± 調整量）
+     - 同平地（± 調整量），在 Send Gait 下方的站姿區，用 Send Posture 送
      - ✓（±）
      - ✓（±）
    * - ``T_DSP``\ （欄位 id 為 ``osc_lockrange``\ ）
@@ -2104,7 +2100,7 @@ Continuous Step（平地連續步態）
      - ✓
      - ✓
    * - ``STAND_HEIGHT``
-     - 站姿高度調整量（±，相對 stand）
+     - 站姿高度調整量（±，相對 stand），在站姿區，用 Send Posture 送
      - ✓（±）
      - ✓（±）
    * - ``COM_HEIGHT``
@@ -2123,27 +2119,32 @@ Continuous Step（平地連續步態）
 Save
 ^^^^
 
-將畫面上的參數儲存至目前策略Parameter資料夾中的參數檔案。
+**Save 按鈕已隱藏**\ 。按 `Send Gait`_ 或 `Send Posture <walking-posture_>`_ 時，送出參數後會自動存檔一次，
+不用另外按 Save。
+
+存檔會把\ **目前這一區的所有欄位**\ （步態參數加上站姿調整量 ``width_size`` / ``STAND_HEIGHT``\ ）
+寫進目前策略Parameter資料夾中的參數檔案：
 
 - 平地模式：儲存至WalkingParameter.ini。
-- LC 模式：儲存至UpStair.ini/DownStair.ini。
+- SR_up / SR_down 模式：儲存至UpStair.ini/DownStair.ini。
 
-步態參數與站姿調整量（``width_size`` / ``STAND_HEIGHT``\ ）會一起存。
-Save 只寫檔，不會套用到機器人；要套用請按 Send Gait / Send Posture。
+.. note::
+   因為是整區一起存，只按 Send Gait 也會把站姿欄位\ **目前填的值**\ 寫進檔案，即使這些值還沒用 Send Posture 送出。
+   反過來也一樣：只按 Send Posture，步態欄位目前的值也會被存起來。
 
 .. _walking-send:
 
 Send Gait
 ^^^^^^^^^
 
-只送**步態參數**\ （\ ``com_y_swing``\ 、\ ``period_t``\ 、\ ``T_DSP``\ 、\ ``lift_height``\ 、
+只送\ **步態參數**\ （\ ``com_y_swing``\ 、\ ``period_t``\ 、\ ``T_DSP``\ 、\ ``lift_height``\ 、
 ``COM_HEIGHT``\ ，上下板另加 ``Board_High``\ 、\ ``Clearance`` 等），
 **不會動到站姿**\ 。走路中也可以送，下一步開始生效。
 
 策略裡的對應函式是 :meth:`API.sendGaitParameter`\ 。
 
 .. note::
-   Send 系列只更新執行中的節點，不寫入檔案。若要永久保存請改用 `Save`_。
+   Send Gait / Send Posture 會先更新執行中的 walking 節點，再自動存檔（見 `Save`_）。
 
 .. _walking-posture:
 
@@ -2155,6 +2156,9 @@ Send Gait
 * **機器人停著的時候也會立刻移到新站姿**\ ，送之前確認機器人站穩、周圍淨空。
 * 調整後的站高超過腿長或 ≤ 0 時，walking 會拒絕這次的 ``STAND_HEIGHT``\ （終端機印 error），維持原值。
 * 腳寬調太窄、兩腳腳底板可能互碰時，終端機會印 warning，但仍會執行。
+* 平地、SR_up、SR_down 三區**各有一組**站姿欄位，存檔時分別存進各自的 ini；
+  但 walking 的站姿**只有一組**\ ，在任何一區按 Send Posture 都會改到機器人目前的站姿，
+  切換模式也不會自動換成那一區的值。
 
 策略裡的對應函式是 :meth:`API.sendPostureParameter`\ 。
 
