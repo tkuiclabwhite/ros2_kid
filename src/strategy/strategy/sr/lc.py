@@ -365,11 +365,11 @@ class LiftandCarry(API):
                     #                             com_height = 29.5,\
                     #                             back_flag = 0)
                     self.sendGaitParameter(                        
-                        com_y_swing  = float(-8),   #起步步態補償
-                        period_t     = int(200),  #步態頻率
-                        t_dsp        = float(0.5),  #雙支撐時間
+                        com_y_swing  = float(-2),   #起步步態補償
+                        period_t     = int(300),  #步態頻率
+                        t_dsp        = float(0.3),  #雙支撐時間
                         clearance    = float(6),
-                        board_high   = float(4),
+                        board_high   = float(4.5),
                         com_height   = float(29.5),  #質心高度
                         hip_roll     = float(0),
                         ankle_roll   = float(0)
@@ -397,9 +397,9 @@ class LiftandCarry(API):
                     #                             com_height = 29.5,\
                     #                             back_flag = 0)
                     self.sendGaitParameter(                        
-                        com_y_swing  = float(-8),   #起步步態補償
-                        period_t     = int(220),  #步態頻率
-                        t_dsp        = float(0.5),  #雙支撐時間
+                        com_y_swing  = float(2),   #起步步態補償
+                        period_t     = int(300),  #步態頻率
+                        t_dsp        = float(0.3),  #雙支撐時間
                         clearance    = float(6),
                         board_high   = float(4),
                         com_height   = float(29.5),  #質心高度
@@ -429,9 +429,9 @@ class LiftandCarry(API):
                     #                             com_height = 29.5,\
                     #                             back_flag = 0)
                     self.sendGaitParameter(                        
-                        com_y_swing  = float(-8),   #起步步態補償
-                        period_t     = int(220),  #步態頻率
-                        t_dsp        = float(0.7),  #雙支撐時間
+                        com_y_swing  = float(-3),   #起步步態補償
+                        period_t     = int(300),  #步態頻率
+                        t_dsp        = float(0.3),  #雙支撐時間
                         clearance    = float(6),
                         board_high   = float(4),
                         com_height   = float(29.5),  #質心高度
@@ -524,11 +524,11 @@ class LiftandCarry(API):
                     #                         com_height = 29.5,\
                     #                         back_flag = 0)
                     self.sendGaitParameter(                        
-                        com_y_swing  = float(-4),   #起步步態補償
-                        period_t     = int(260),  #步態頻率
-                        t_dsp        = float(0.7),  #雙支撐時間
-                        clearance    = float(4),
-                        board_high   = float(2),
+                        com_y_swing  = float(-2),   #起步步態補償
+                        period_t     = int(300),  #步態頻率
+                        t_dsp        = float(0.2),  #雙支撐時間
+                        clearance    = float(3),
+                        board_high   = float(1),
                         com_height   = float(29.5),  #質心高度
                         hip_roll     = float(0),
                         ankle_roll   = float(0)
@@ -557,11 +557,11 @@ class LiftandCarry(API):
                     #                         com_height = 29.5,\
                     #                         back_flag = 0)
                     self.sendGaitParameter(                        
-                        com_y_swing  = float(-4),   #起步步態補償
-                        period_t     = int(260),  #步態頻率
-                        t_dsp        = float(0.7),  #雙支撐時間
-                        clearance    = float(4),
-                        board_high   = float(2),
+                        com_y_swing  = float(-2),   #起步步態補償
+                        period_t     = int(300),  #步態頻率
+                        t_dsp        = float(0.2),  #雙支撐時間
+                        clearance    = float(3),
+                        board_high   = float(1),
                         com_height   = float(29.5),  #質心高度
                         hip_roll     = float(0),
                         ankle_roll   = float(0)
@@ -569,7 +569,7 @@ class LiftandCarry(API):
                     time.sleep(2)
                     # self.get_logger().info()
                     self.action_status ="準備下板"
-                    # self.sendBodySector(211)          #下板前站姿調整
+                    self.sendBodySector(333)          #下板前站姿調整
                     # while not send.execute:
                     # self.get_logger().info()
                     self.action_status ="下板前姿勢"
