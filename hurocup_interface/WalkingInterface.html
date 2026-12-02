@@ -623,8 +623,9 @@ function strategylocation() {
 				}
 			}
 			
-			ContinousMode_Topic.publish(ContinousMode_msg);
+			// ★ 先送 walking_mode（SendBodyAuto），再送 Generate，避免後端用舊模式起步
 			SendBodyAutoFun();
+			ContinousMode_Topic.publish(ContinousMode_msg);
 		}
 
 		function ChangeContinuousValueFun() {

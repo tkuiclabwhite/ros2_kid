@@ -251,6 +251,9 @@ class WalkingNode(Node):
         self.create_subscription(Bool, '/walking_reset_anchor', self._reset_anchor_cb, 10)
 
         self.walk_active: bool = False
+        # Generate ON 的時間：/ContinousMode_Topic 和 /SendBodyAuto_Topic（帶 walking_mode）是兩個 topic，
+        # 先後順序不保證。主迴圈等 START_SETTLE 秒再起步，避免用到舊的 walking_mode（單步變成踏步）
+        self.walk_on_stamp: float = 0.0
         self.last_width_size: float = float(getattr(parameter, "width_size", 0.0))
         self.width_dirty: bool = False
         self._own_stamps = deque(maxlen=200)   # walking 自己送出的 /joint_commands stamp
@@ -295,6 +298,8 @@ class WalkingNode(Node):
         self.cmd_pub.publish(msg)
 
     def _mode_cb(self, msg: Int16):
+        if msg.data == 1 and not self.walk_active:
+            self.walk_on_stamp = time.perf_counter()
         self.walk_active = (msg.data == 1)
         self.get_logger().info(f'recv /ContinousMode_Topic={msg.data} -> walk_active={self.walk_active}')
 
@@ -351,6 +356,8 @@ class WalkingNode(Node):
         apply_param_dict(d)
         if bool(d.get("generate", False)):
             self.walk_active = not self.walk_active
+            if self.walk_active:
+                self.walk_on_stamp = time.perf_counter()
             self.get_logger().info(f"[generate] toggle walk_active -> {self.walk_active}")
         if "width_size" in d:
             try:
@@ -386,6 +393,7 @@ def main():
     
     landing_mode = False       
     landing_counter = 0        
+    START_SETTLE = 0.1         # Generate ON 後等多久才起步（秒），讓 walking_mode 先到
     LANDING_LIMIT = 20         
 
     # 參數追蹤
@@ -454,8 +462,9 @@ def main():
         # print(f"[setup] Ready. Please enable 'Generate' to set the Anchor Pose.")
 
         while rclpy.ok():
-            is_walking = node.walk_active
             now = time.perf_counter()
+            # 剛 Generate ON 時先等 START_SETTLE，讓同一次送出的 walking_mode 到達後才鎖存模式
+            is_walking = node.walk_active and (was_walking or now - node.walk_on_stamp >= START_SETTLE)
             ws = getattr(walking, "walking_state", None)
 
             # Debug Log
