@@ -25,34 +25,34 @@ HEAD_HEIGHT     = 1450 #頭高，位置為馬達目標刻度，2048為正朝前�
 HEAD_HEIGHT_    = 2300
 FOCUS_MATRIX    = [7, 7, 7, 7, 8, 8, 8, 8, 8, 8, 9, 9, 9, 10, 10, 11, 11, 10, 10, 9, 9, 9, 8, 8, 8, 8, 8, 8, 7, 7, 7, 7]
 #===========================================
-STAY_X                          = -600
-STAY_Y                          = 150
-STAY_THETA                      = -1.5
+STAY_X                          = -400
+STAY_Y                          = -100
+STAY_THETA                      = 0
 #=========================================== 
-MAX_FORWARD_X                   = 2500                                                     
-MAX_FORWARD_Y                   = 200
-MAX_FORWARD_THETA               = -0.5
+MAX_FORWARD_X                   = 2600                                                    
+MAX_FORWARD_Y                   = 0
+MAX_FORWARD_THETA               = 0
 #=========================================== 
 SMALL_FORWARD_X                 = 1500                                                     
-SMALL_FORWARD_Y                 = 200
-SMALL_FORWARD_THETA             = -0.5   
+SMALL_FORWARD_Y                 = 0
+SMALL_FORWARD_THETA             = 0   
 #=========================================== 
 SMALL_BACK_X                    = -1700                                                  
 SMALL_BACK_Y                    = 200
 SMALL_BACK_THETA                = -1.5
 #=========================================== 
-IMU_RIGHT_X                     = -600
-IMU_RIGHT_Y                     = 350        
+IMU_RIGHT_X                     = -500
+IMU_RIGHT_Y                     = 550 
 #===========================================                 
-TURN_RIGHT_X                    = -600                                              
-TURN_RIGHT_Y                    = 350                                                 
+TURN_RIGHT_X                    = -500                                             
+TURN_RIGHT_Y                    = 550                                                
 TURN_RIGHT_THETA                = -4       #3 
 #=========================================== 
-IMU_LEFT_X                      = -500
-IMU_LEFT_Y                      = -100
+IMU_LEFT_X                      = -800
+IMU_LEFT_Y                      = -550
 #===========================================                                         
-TURN_LEFT_X                     = -500                                          
-TURN_LEFT_Y                     = -100                                                
+TURN_LEFT_X                     = -800                                        
+TURN_LEFT_Y                     = -550                                              
 TURN_LEFT_THETA                 = 4       #3
 #===========================================
 SLOPE_RIGHT_TRANSLATE_X         = -500  
@@ -78,11 +78,11 @@ PRETURN_LEFT          = False
 # PRETURN_LEFT          = True #預轉身左
 PRETURN_LEFT_ANGLE    = 50
 
-PRETURN_RIGHT         = True
+PRETURN_RIGHT         = False
 # PRETURN_RIGHT         = True #預轉身右
 PRETURN_RIGHT_ANGLE   = 20
 #===========================================
-YELLOW_WALKWAY              = False #如果沒有黃黃通道就把它關了
+YELLOW_WALKWAY              = True #如果沒有黃黃通道就把它關了
 YELLOW_SMALL_TURNHEAD       = False #通道不夠大轉頭
 YELLOW_BLUE                 = True  #黃線接藍牆
 YELLOW_IMU_LEFT        = False #黃色與藍牆夠近時 或 兩個藍色中有洞使用深度判斷 走完轉頭先imu_fix
