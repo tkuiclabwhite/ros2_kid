@@ -23,21 +23,21 @@ from strategy.sr.calculate_edge import deep_calculate
 #原地量校正
 FORWARD_CORRECTION         = -300
 #平移校正
-TRANSLATION_CORRECTION     = 200
+TRANSLATION_CORRECTION     = 100
 #旋轉校正
-THETA_CORRECTION           = 0
+THETA_CORRECTION           = -0.5
 #基礎變化量(前進&平移)
 BASE_CHANGE                = 200                   
 #上下板前進量
 LCUP                       = 20000                 #上板 Y_swing = 7,Period_T = 840,OSC_LockRange = 0.4,BASE_Default_Z = 8,BASE_LIFT_Z = 3.2
-LCDOWN                     = 18000                 #下板 Y_swing = 7,Period_T = 840,OSC_LockRange = 0.4,BASE_Default_Z = 8,BASE_LIFT_Z = -1.5
+LCDOWN                     = 20000                 #下板 Y_swing = 7,Period_T = 840,OSC_LockRange = 0.4,BASE_Default_Z = 8,BASE_LIFT_Z = -1.5
 #每層LCDOWN微調開關
 LCDOWN_FLAG                = False
 LCDOWN_FOUR                = 19000
 LCDOWN_FIVE                = 19000
 LCDOWN_SIX                 = 19000
 #上下板後路徑規劃
-ROUTE_PLAN_FLAG            = True
+ROUTE_PLAN_FLAG            = False
 
 '''
 平移最大量2000
@@ -48,11 +48,11 @@ ROUTE_PLAN_FLAG            = True
 
 #[Forward,TRANSLATION,THETA,TIME......] 0,0,0,0
 ROUTE_PLAN_LAYER_ONE       = [0,0,0,0]
-ROUTE_PLAN_LAYER_TWO       = [0,0,3,2]
-ROUTE_PLAN_LAYER_TREE      = [0,500,3,4]
+ROUTE_PLAN_LAYER_TWO       = [0,0,0,0]
+ROUTE_PLAN_LAYER_TREE      = [0,0,0,0]
 ROUTE_PLAN_LAYER_FORE      = [0,0,0,0]
 ROUTE_PLAN_LAYER_FIVE      = [0,0,0,0]
-ROUTE_PLAN_LAYER_SIX       = [0,0,4,5]
+ROUTE_PLAN_LAYER_SIX       = [0,0,0,0]
 ROUTE_PLAN_LAYER_SEVEN     = [0,0,0,0]
 ROUTE_PLAN_LAYER_EIGHT     = [0,0,0,0]
 ROUTE_PLAN_LAYER_NINE      = [0,0,0,0]
@@ -82,26 +82,26 @@ DOWNBOARD_LAYER_SEVEN      = False
 BOARD_GND_LC               = True                 #板到地 磁區34
 
 GND_BOARD_LC_U               = False  #上U形板            
-UPBOARD_LAYER_TWO_U          = True
-UPBOARD_LAYER_THREE_U        = True                 
+UPBOARD_LAYER_TWO_U          = False
+UPBOARD_LAYER_THREE_U        = False                 
 UPBOARD_LAYER_FOUR_U         = True  
 
-DOWNBOARD_LAYER_FIVE_U       = True   #下U形板
-DOWNBOARD_LAYER_SIX_U        = True
-DOWNBOARD_LAYER_SEVEN_U      = True
+DOWNBOARD_LAYER_FIVE_U       = False   #下U形板
+DOWNBOARD_LAYER_SIX_U        = False
+DOWNBOARD_LAYER_SEVEN_U      = False
 DOWNBOARD_LAYER_GND_U        = False
 
 DRAW_FUNCTION_FLAG         = True                 #影像繪圖開關
 START_LAYER                = 1
-BOARD_COLOR                = ["Green"  ,           #板子顏色(根據比賽現場調整)
+BOARD_COLOR                = ["White"  ,           #板子顏色(根據比賽現場調整)
                               "Blue"   ,           #Blue Red Yellow Green White
-                              "White"  ,
-                              "Red"    , 
+                              "Red"  ,
+                              "Green"    , 
                               "Yellow" , 
-                              "Red"    , 
-                              "White"  ,
+                              "Green"    , 
+                              "Red"  ,
                               "Blue"   , 
-                              "Green"]              
+                              "White"]              
 #----------#                       右腳           左腳
 #                              左 ,  中,  右|  左,  中,   右S
 FOOT                       = [93 , 116, 136, 165, 190, 220]
@@ -109,10 +109,10 @@ HEAD_HORIZONTAL            = 2040                  #頭水平
 HEAD_VERTICAL              = 1240                  #頭垂直 #down 2750
 ##判斷值
 FOOTBOARD_LINE             = 215                   #基準線
-UP_WARNING_DISTANCE        = 20                     #上板危險距離
+UP_WARNING_DISTANCE        = 20                    #上板危險距離
 DOWN_WARNING_DISTANCE      = 0                     #下板危險距離
-GO_UP_DISTANCE             = 55                    #上板距離
-GO_DOWN_DISTANCE           = 40                    #下板距離
+GO_UP_DISTANCE             = 45                    #上板距離
+GO_DOWN_DISTANCE           = 30                    #下板距離
 FIRST_FORWORD_CHANGE_LINE  = 50                    #小前進判斷線
 SECOND_FORWORD_CHANGE_LINE = 100                   #前進判斷線
 THIRD_FORWORD_CHANGE_LINE  = 150                   #大前進判斷線
@@ -365,11 +365,11 @@ class LiftandCarry(API):
                     #                             com_height = 29.5,\
                     #                             back_flag = 0)
                     self.sendGaitParameter(                        
-                        com_y_swing  = float(-2),   #起步步態補償
+                        com_y_swing  = float(0),   #起步步態補償
                         period_t     = int(300),  #步態頻率
-                        t_dsp        = float(0.3),  #雙支撐時間
+                        t_dsp        = float(0.4),  #雙支撐時間
                         clearance    = float(6),
-                        board_high   = float(4.5),
+                        board_high   = float(4),
                         com_height   = float(29.5),  #質心高度
                         hip_roll     = float(0),
                         ankle_roll   = float(0)
@@ -377,7 +377,7 @@ class LiftandCarry(API):
                     time.sleep(2)
                     # self.get_logger().info()
                     self.action_status ="準備上板"
-                    self.sendBodySector(211)          #上板前站姿調整
+                    # self.sendBodySector(211)          #上板前站姿調整
                     # while not send.execute:
                     # self.get_logger().info()
                     self.action_status ="上板前姿勢"
@@ -397,9 +397,9 @@ class LiftandCarry(API):
                     #                             com_height = 29.5,\
                     #                             back_flag = 0)
                     self.sendGaitParameter(                        
-                        com_y_swing  = float(2),   #起步步態補償
+                        com_y_swing  = float(1),   #起步步態補償
                         period_t     = int(300),  #步態頻率
-                        t_dsp        = float(0.3),  #雙支撐時間
+                        t_dsp        = float(0.5),  #雙支撐時間
                         clearance    = float(6),
                         board_high   = float(4),
                         com_height   = float(29.5),  #質心高度
@@ -429,9 +429,9 @@ class LiftandCarry(API):
                     #                             com_height = 29.5,\
                     #                             back_flag = 0)
                     self.sendGaitParameter(                        
-                        com_y_swing  = float(-3),   #起步步態補償
+                        com_y_swing  = float(2),   #起步步態補償
                         period_t     = int(300),  #步態頻率
-                        t_dsp        = float(0.3),  #雙支撐時間
+                        t_dsp        = float(0.4),  #雙支撐時間
                         clearance    = float(6),
                         board_high   = float(4),
                         com_height   = float(29.5),  #質心高度
@@ -442,7 +442,7 @@ class LiftandCarry(API):
                     # rospy.sleep(1.5)s
                     # self.get_logger().info()
                     self.action_status ="準備上板"
-                    self.sendBodySector(212)          #上板前站姿調整
+                    # self.sendBodySector(212)          #上板前站姿調整
                     # while not send.execute:
                     # self.get_logger().info()
                     self.action_status ="上板前姿勢"
@@ -463,10 +463,10 @@ class LiftandCarry(API):
                     #                             com_height = 29.5,\
                     #                             back_flag = 0)
                     self.sendGaitParameter(                        
-                        com_y_swing  = float(-5),   #起步步態補償
-                        period_t     = int(200),  #步態頻率
-                        t_dsp        = float(0.6),  #雙支撐時間
-                        clearance    = float(6),
+                        com_y_swing  = float(0),   #起步步態補償
+                        period_t     = int(300),  #步態頻率
+                        t_dsp        = float(0.4),  #雙支撐時間
+                        clearance    = float(7),
                         board_high   = float(4),
                         com_height   = float(29.5),  #質心高度
                         hip_roll     = float(0),
@@ -527,7 +527,7 @@ class LiftandCarry(API):
                         com_y_swing  = float(-2),   #起步步態補償
                         period_t     = int(300),  #步態頻率
                         t_dsp        = float(0.2),  #雙支撐時間
-                        clearance    = float(3),
+                        clearance    = float(2),
                         board_high   = float(1),
                         com_height   = float(29.5),  #質心高度
                         hip_roll     = float(0),
@@ -558,9 +558,9 @@ class LiftandCarry(API):
                     #                         back_flag = 0)
                     self.sendGaitParameter(                        
                         com_y_swing  = float(-2),   #起步步態補償
-                        period_t     = int(300),  #步態頻率
+                        period_t     = int(260),  #步態頻率
                         t_dsp        = float(0.2),  #雙支撐時間
-                        clearance    = float(3),
+                        clearance    = float(2),
                         board_high   = float(1),
                         com_height   = float(29.5),  #質心高度
                         hip_roll     = float(0),
@@ -569,7 +569,7 @@ class LiftandCarry(API):
                     time.sleep(2)
                     # self.get_logger().info()
                     self.action_status ="準備下板"
-                    self.sendBodySector(333)          #下板前站姿調整
+                    # self.sendBodySector(211)          #下板前站姿調整
                     # while not send.execute:
                     # self.get_logger().info()
                     self.action_status ="下板前姿勢"
@@ -590,11 +590,11 @@ class LiftandCarry(API):
                     #                         com_height = 29.5,\
                     #                         back_flag = 0)
                     self.sendGaitParameter(                        
-                        com_y_swing  = float(-4),   #起步步態補償
+                        com_y_swing  = float(-2),   #起步步態補償
                         period_t     = int(260),  #步態頻率
-                        t_dsp        = float(0.7),  #雙支撐時間
-                        clearance    = float(4),
-                        board_high   = float(2),
+                        t_dsp        = float(0.2),  #雙支撐時間
+                        clearance    = float(2),
+                        board_high   = float(1),
                         com_height   = float(29.5),  #質心高度
                         hip_roll     = float(0),
                         ankle_roll   = float(0)
@@ -623,11 +623,11 @@ class LiftandCarry(API):
                     #                         com_height = 29.5,\
                     #                         back_flag = 0)
                     self.sendGaitParameter(                        
-                        com_y_swing  = float(-4),   #起步步態補償
+                        com_y_swing  = float(2),   #起步步態補償
                         period_t     = int(260),  #步態頻率
-                        t_dsp        = float(0.7),  #雙支撐時間
-                        clearance    = float(4),
-                        board_high   = float(2),
+                        t_dsp        = float(0.2),  #雙支撐時間
+                        clearance    = float(2),
+                        board_high   = float(1),
                         com_height   = float(29.5),  #質心高度
                         hip_roll     = float(0),
                         ankle_roll   = float(0)
