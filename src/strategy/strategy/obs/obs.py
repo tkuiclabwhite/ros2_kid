@@ -38,28 +38,28 @@ SMALL_FORWARD_Y                 = 0
 SMALL_FORWARD_THETA             = 0   
 #=========================================== 
 SMALL_BACK_X                    = -1700                                                  
-SMALL_BACK_Y                    = 200
-SMALL_BACK_THETA                = -1.5
+SMALL_BACK_Y                    = 100
+SMALL_BACK_THETA                = -0.5
 #=========================================== 
 IMU_RIGHT_X                     = -500
-IMU_RIGHT_Y                     = 550 
+IMU_RIGHT_Y                     = 500 
 #===========================================                 
 TURN_RIGHT_X                    = -500                                             
-TURN_RIGHT_Y                    = 550                                                
+TURN_RIGHT_Y                    = 500                                                
 TURN_RIGHT_THETA                = -4       #3 
 #=========================================== 
-IMU_LEFT_X                      = -800
-IMU_LEFT_Y                      = -550
+IMU_LEFT_X                      = -600
+IMU_LEFT_Y                      = -450
 #===========================================                                         
-TURN_LEFT_X                     = -800                                        
-TURN_LEFT_Y                     = -550                                              
+TURN_LEFT_X                     = -600                                        
+TURN_LEFT_Y                     = -450                                              
 TURN_LEFT_THETA                 = 4       #3
 #===========================================
-SLOPE_RIGHT_TRANSLATE_X         = -500  
+SLOPE_RIGHT_TRANSLATE_X         = -600  
 SLOPE_RIGHT_TRANSLATE_Y         = -900
-SLOPE_RIGHT_TRANSLATE_THETA     = -2
+SLOPE_RIGHT_TRANSLATE_THETA     = -1
 #===========================================
-SLOPE_LEFT_TRANSLATE_X          = -450
+SLOPE_LEFT_TRANSLATE_X          = -550
 SLOPE_LEFT_TRANSLATE_Y          = 900
 SLOPE_LEFT_TRANSLATE_THETA      = 0
 #===========================================
