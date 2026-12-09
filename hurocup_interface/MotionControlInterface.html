@@ -907,6 +907,32 @@
             renderHistoryPanel(info.history, info.future);
         });
 
+        // 新開網頁時 history 不會自己送過來（topic 只在有變化時才發），
+        // 連上後向 motionpackage 索取一次目前的 history，還原面板與按鈕狀態。
+        var GetHistoryClient = new ROSLIB.Service({
+            ros: ros,
+            name: '/package/GetHistory',
+            serviceType: 'std_srvs/Trigger'
+        });
+
+        function LoadHistory() {
+            GetHistoryClient.callService(new ROSLIB.ServiceRequest({}), function (res) {
+                if (!res || !res.success) return;
+                var info = JSON.parse(res.message);
+                var hasHistory = info.history.length > 0;
+                var hasFuture  = info.future.length > 0;
+                document.getElementById('undoButton').disabled = !hasHistory;
+                document.getElementById('redoButton').disabled = !hasFuture;
+                document.getElementById('clearHistoryButton').disabled = !(hasHistory || hasFuture);
+                renderHistoryPanel(info.history, info.future);
+                console.log('已載入 history', info);
+            });
+        }
+
+        ros.on('connection', function () {
+            try { LoadHistory(); } catch (e) { console.warn('LoadHistory 失敗:', e); }
+        });
+
         function renderHistoryPanel(history, future) {
             var html = '';
 

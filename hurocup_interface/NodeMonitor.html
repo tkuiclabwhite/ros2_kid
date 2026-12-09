@@ -157,11 +157,12 @@
             "mar": "yolo_strategy_api",
             "obs": "deep_calculate",
             "wl": "WeightLift_Node",
-            "sr": "WallClimbing",
+            "sr": ["lift_and_carry_node", "balance_beam_node"],   // 斯巴達：sr lc（上下板）/ sr bm（平衡木）
             "sp": "SP",
-            "bm": "balance_beam_node",
-            "lc": "lift_and_carry_node"
+            "rc": "wall_climbing_node"
         };
+        // 一個策略可以對應多個 node（例如 sr），統一轉成陣列
+        function nodeNamesOf(key) { return [].concat(userNodeMap[key] || key); }
 
         const staticNodeList = [
             "API", "camera1", "dynamixel_driver", "image_node", "unified_sensor_node",
@@ -189,8 +190,8 @@
 
         function changeUser(val) {
             currentDynamicUserKey = val;
-            let realName = userNodeMap[val] || val;
-            document.getElementById("log-win-dynamic").innerHTML = `<div style="color:#00D600;">[FILTER] Monitoring: /${realName}</div>`;
+            let realNames = nodeNamesOf(val);
+            document.getElementById("log-win-dynamic").innerHTML = `<div style="color:#00D600;">[FILTER] Monitoring: ${realNames.map(n => "/" + n).join(", ")}</div>`;
         }
 
         function toggleStaticNode(nodeName, isChecked) {
@@ -227,8 +228,7 @@
                 let cleanName = message.name.startsWith('/') ? message.name.substring(1) : message.name;
                 
                 // 判斷是不是我們要看的 Node
-                let targetRealName = userNodeMap[currentDynamicUserKey] || currentDynamicUserKey;
-                let isDynamicTarget = (cleanName === targetRealName);
+                let isDynamicTarget = nodeNamesOf(currentDynamicUserKey).includes(cleanName);
                 let isStaticTarget = activeStaticNodes.has(cleanName);
 
                 // 【極限防禦 1】如果不是我們要看的，立刻丟棄，這會救回大量效能！
@@ -350,8 +350,7 @@
                     <option value="wl">wl</option>
                     <option value="sr">sr</option>
                     <option value="sp">sp</option>
-                    <option value="bm">bm</option>
-                    <option value="lc">lc</option>
+                    <option value="rc">rc</option>
                 </select>
             </div>
             <div class="log-window" id="log-win-dynamic"></div>
