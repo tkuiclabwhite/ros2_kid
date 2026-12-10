@@ -83,11 +83,11 @@ BOARD_GND_LC               = True                 #板到地 磁區34
 
 GND_BOARD_LC_U               = False  #上U形板            
 UPBOARD_LAYER_TWO_U          = False
-UPBOARD_LAYER_THREE_U        = False                 
-UPBOARD_LAYER_FOUR_U         = True  
+UPBOARD_LAYER_THREE_U        = True                 
+UPBOARD_LAYER_FOUR_U         = False  
 
 DOWNBOARD_LAYER_FIVE_U       = False   #下U形板
-DOWNBOARD_LAYER_SIX_U        = False
+DOWNBOARD_LAYER_SIX_U        = True
 DOWNBOARD_LAYER_SEVEN_U      = False
 DOWNBOARD_LAYER_GND_U        = False
 
@@ -397,9 +397,9 @@ class LiftandCarry(API):
                     #                             com_height = 29.5,\
                     #                             back_flag = 0)
                     self.sendGaitParameter(                        
-                        com_y_swing  = float(1),   #起步步態補償
-                        period_t     = int(300),  #步態頻率
-                        t_dsp        = float(0.5),  #雙支撐時間
+                        com_y_swing  = float(-2),   #起步步態補償
+                        period_t     = int(340),  #步態頻率
+                        t_dsp        = float(0.55),  #雙支撐時間
                         clearance    = float(6),
                         board_high   = float(4),
                         com_height   = float(29.5),  #質心高度
@@ -429,9 +429,9 @@ class LiftandCarry(API):
                     #                             com_height = 29.5,\
                     #                             back_flag = 0)
                     self.sendGaitParameter(                        
-                        com_y_swing  = float(2),   #起步步態補償
-                        period_t     = int(300),  #步態頻率
-                        t_dsp        = float(0.4),  #雙支撐時間
+                        com_y_swing  = float(-2),   #起步步態補償
+                        period_t     = int(340),  #步態頻率
+                        t_dsp        = float(0.55),  #雙支撐時間
                         clearance    = float(6),
                         board_high   = float(4),
                         com_height   = float(29.5),  #質心高度
@@ -463,10 +463,10 @@ class LiftandCarry(API):
                     #                             com_height = 29.5,\
                     #                             back_flag = 0)
                     self.sendGaitParameter(                        
-                        com_y_swing  = float(0),   #起步步態補償
-                        period_t     = int(300),  #步態頻率
-                        t_dsp        = float(0.4),  #雙支撐時間
-                        clearance    = float(7),
+                        com_y_swing  = float(-2),   #起步步態補償
+                        period_t     = int(340),  #步態頻率
+                        t_dsp        = float(0.5),  #雙支撐時間
+                        clearance    = float(6),
                         board_high   = float(4),
                         com_height   = float(29.5),  #質心高度
                         hip_roll     = float(0),
@@ -524,9 +524,9 @@ class LiftandCarry(API):
                     #                         com_height = 29.5,\
                     #                         back_flag = 0)
                     self.sendGaitParameter(                        
-                        com_y_swing  = float(-2),   #起步步態補償
-                        period_t     = int(300),  #步態頻率
-                        t_dsp        = float(0.2),  #雙支撐時間
+                        com_y_swing  = float(0),   #起步步態補償
+                        period_t     = int(320),  #步態頻率
+                        t_dsp        = float(0.35),  #雙支撐時間
                         clearance    = float(2),
                         board_high   = float(1),
                         com_height   = float(29.5),  #質心高度
@@ -557,9 +557,9 @@ class LiftandCarry(API):
                     #                         com_height = 29.5,\
                     #                         back_flag = 0)
                     self.sendGaitParameter(                        
-                        com_y_swing  = float(-2),   #起步步態補償
-                        period_t     = int(260),  #步態頻率
-                        t_dsp        = float(0.2),  #雙支撐時間
+                        com_y_swing  = float(0),   #起步步態補償
+                        period_t     = int(320),  #步態頻率
+                        t_dsp        = float(0.35),  #雙支撐時間
                         clearance    = float(2),
                         board_high   = float(1),
                         com_height   = float(29.5),  #質心高度
@@ -590,9 +590,9 @@ class LiftandCarry(API):
                     #                         com_height = 29.5,\
                     #                         back_flag = 0)
                     self.sendGaitParameter(                        
-                        com_y_swing  = float(-2),   #起步步態補償
-                        period_t     = int(260),  #步態頻率
-                        t_dsp        = float(0.2),  #雙支撐時間
+                        com_y_swing  = float(0),   #起步步態補償
+                        period_t     = int(320),  #步態頻率
+                        t_dsp        = float(0.35),  #雙支撐時間
                         clearance    = float(2),
                         board_high   = float(1),
                         com_height   = float(29.5),  #質心高度
@@ -623,9 +623,9 @@ class LiftandCarry(API):
                     #                         com_height = 29.5,\
                     #                         back_flag = 0)
                     self.sendGaitParameter(                        
-                        com_y_swing  = float(2),   #起步步態補償
-                        period_t     = int(260),  #步態頻率
-                        t_dsp        = float(0.2),  #雙支撐時間
+                        com_y_swing  = float(-0.5),   #起步步態補償
+                        period_t     = int(280),  #步態頻率
+                        t_dsp        = float(0.3),  #雙支撐時間
                         clearance    = float(2),
                         board_high   = float(1),
                         com_height   = float(29.5),  #質心高度
@@ -807,8 +807,8 @@ class LiftandCarry(API):
            #上板
            self.state = "上板U2"
            return 'ready_to_lc' 
-        elif ((self.distance[0] < GO_UP_DISTANCE+6) and (self.distance[1] < GO_UP_DISTANCE+6) and\
-           (self.distance[2] < GO_UP_DISTANCE+4) and (self.distance[3] < GO_UP_DISTANCE+4) and\
+        elif ((self.distance[0] < GO_UP_DISTANCE+2) and (self.distance[1] < GO_UP_DISTANCE+4) and\
+           (self.distance[2] < GO_UP_DISTANCE+4) and (self.distance[3] < GO_UP_DISTANCE+6) and\
            (self.distance[4] < GO_UP_DISTANCE+6)and (self.distance[5] < GO_UP_DISTANCE+6)) and\
             ((self.layer == 3 and UPBOARD_LAYER_THREE_U)):
            #上板
