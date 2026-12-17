@@ -63,35 +63,50 @@ BOARD_LAYER_CONFIG = {
         "STAND_CORRECT_SECTOR": 29, #上板看板子站姿sector    
         "WARNING_DISTANCE": 20,   #危險距離
         "GO_DISTANCE":40,      #上板距離    
-        "WALK_PARAM": dict(com_y_swing=0.5, width_size=0, period_t=340, t_dsp=0.5,
-                            clearance=6, board_high=5, stand_height=0,
-                            com_height=29.5), #上板步態參數
+        "WALK_PARAM": dict( com_y_swing       = -3, 
+                            period_t          = 300,
+                            t_dsp             = 0.6,
+                            clearance         = 6, 
+                            board_high        = 4, 
+                            com_height        = 29.5,
+                            width_size        = 0, 
+                            stand_height      = 0    ), #上板步態參數
         "NORMAL_OFFSET" : [1,3,1],#[中心值,邊緣值,曲率] [2,2,1](2,2,2,2,2,2) / [1,4,1](4,2,1,1,2,4) / [1,4,0.5](4,2,1,1,2,4)
         "U_OFFSET"      : [6,4,2] #[中心值,邊緣值,曲率] [6,4,2](2,2,3,3,2,2) /
     },
 
     1: {
-        "LCUP": 20000, #上板前進量 (數值 or None)
+        "LCUP": None, #上板前進量 (數值 or None)
         "WARNING_DISTANCE": 20,   #危險距離
         "GO_DISTANCE":40,      #上板距離
         "WALK_PARAM_YN": True, #是否使用自訂步態參數
-        "WALK_PARAM": dict(com_y_swing=-0.5, width_size=0, period_t=340, t_dsp=0.5,
-                            clearance=7, board_high=6, stand_height=0,
-                            com_height=29.5),#上板步態參數
-        "LC_CORRECT": True,      #上板站姿微調
+        "WALK_PARAM": dict( com_y_swing       = -3, 
+                            period_t          = 300,
+                            t_dsp             = 0.6,
+                            clearance         = 6, 
+                            board_high        = 4, 
+                            com_height        = 29.5,
+                            width_size        = 0, 
+                            stand_height      = 0    ),#上板步態參數
+        "LC_CORRECT": False,      #上板站姿微調
         "LC_CORRECT_SECTOR": 29, #上板站姿微調sector
         "LC_U": False, #上板U形板
     },
 
     2: {
-        "LCUP": 20000, #上板前進量 (數值 or None)
+        "LCUP": None, #上板前進量 (數值 or None)
         "WARNING_DISTANCE": 20,   #危險距離
         "GO_DISTANCE":40,      #上板距離
         "WALK_PARAM_YN": True, #是否使用自訂步態參數
-        "WALK_PARAM": dict(com_y_swing=-1, width_size=0, period_t=320, t_dsp=0.4,
-                            clearance=6, board_high=5, stand_height=0,
-                            com_height=29.5),#上板步態參數
-        "LC_CORRECT": True,      #上板站姿微調
+        "WALK_PARAM": dict( com_y_swing       = -3, 
+                            period_t          = 300,
+                            t_dsp             = 0.6,
+                            clearance         = 6, 
+                            board_high        = 4, 
+                            com_height        = 29.5,
+                            width_size        = 0, 
+                            stand_height      = 0    ),#上板步態參數
+        "LC_CORRECT": False,      #上板站姿微調
         "LC_CORRECT_SECTOR": 29, #上板站姿微調sector
         "LC_U": False, #上板U形板
     },
@@ -101,10 +116,15 @@ BOARD_LAYER_CONFIG = {
         "WARNING_DISTANCE": 20,   #危險距離
         "GO_DISTANCE":40,      #上板距離
         "WALK_PARAM_YN": True, #是否使用自訂步態參數
-        "WALK_PARAM": dict(com_y_swing=-3, width_size=0, period_t=340, t_dsp=0.45,
-                            clearance=6, board_high=5, stand_height=0,
-                            com_height=29.5),#上板步態參數
-        "LC_CORRECT": True,      #上板站姿微調
+        "WALK_PARAM": dict( com_y_swing       = -3, 
+                            period_t          = 300,
+                            t_dsp             = 0.6,
+                            clearance         = 6, 
+                            board_high        = 4, 
+                            com_height        = 29.5,
+                            width_size        = 0, 
+                            stand_height      = 0    ),#上板步態參數
+        "LC_CORRECT": False,      #上板站姿微調
         "LC_CORRECT_SECTOR": 29, #上板站姿微調sector
         "LC_U": False, #上板U形板
     },
@@ -112,24 +132,34 @@ BOARD_LAYER_CONFIG = {
     "DOWN" :{
         "LCDOWN": 20000,               #下板前進量
         "STAND_CORRECT": True,      #下板看板子站姿
-        "STAND_CORRECT_SECTOR": 1, #下板看板子站姿sector
-        "WARNING_DISTANCE": 30,   #危險距離
-        "GO_DISTANCE":0,      #下板距離
-        "WALK_PARAM": dict(com_y_swing=-1, width_size=0, period_t=360, t_dsp=0,
-                            clearance=8, board_high=3, stand_height=0,
-                            com_height=29.5), #下板步態參數
+        "STAND_CORRECT_SECTOR": 29, #下板看板子站姿sector
+        "WARNING_DISTANCE": 0,   #危險距離
+        "GO_DISTANCE":20,      #下板距離
+        "WALK_PARAM": dict( com_y_swing       = -3, 
+                            period_t          = 300,
+                            t_dsp             = 0.6,
+                            clearance         = 6, 
+                            board_high        = 4, 
+                            com_height        = 29.5,
+                            width_size        = 0, 
+                            stand_height      = 0    ), #下板步態參數
         "NORMAL_OFFSET" : [1,3,1], #[中心值,邊緣值,曲率] [2,2,1](2,2,2,2,2,2) / [1,4,1](4,2,1,1,2,4)
         "U_OFFSET"      : [2,6,2]  #[中心值,邊緣值,曲率] [2,6,2](3,2,1,1,2,3)
     },
 
     4: {
         "LCDOWN": None, #下板前進量 (數值 or None)
-        "WARNING_DISTANCE": 15,   #危險距離
+        "WARNING_DISTANCE": 0,   #危險距離
         "GO_DISTANCE":20,      #下板距離
-        "WALK_PARAM_YN": False, #是否使用自訂步態參數
-        "WALK_PARAM": dict(com_y_swing=-6, width_size=0, period_t=360, t_dsp=0.4,
-                            clearance=8, board_high=3, stand_height=50,
-                            com_height=40), #下板步態參數
+        "WALK_PARAM_YN": True, #是否使用自訂步態參數
+        "WALK_PARAM": dict( com_y_swing       = -3, 
+                            period_t          = 300,
+                            t_dsp             = 0.6,
+                            clearance         = 6, 
+                            board_high        = 4, 
+                            com_height        = 29.5,
+                            width_size        = 0, 
+                            stand_height      = 0    ), #下板步態參數
         "LC_CORRECT": False,      #下板站姿微調
         "LC_CORRECT_SECTOR": 210, #下板站姿微調sector
         "LC_U": False, #下板U形板
@@ -137,12 +167,17 @@ BOARD_LAYER_CONFIG = {
 
     5: {
         "LCDOWN": None, #下板前進量 (數值 or None)
-        "WARNING_DISTANCE": 15,   #危險距離
+        "WARNING_DISTANCE": 0,   #危險距離
         "GO_DISTANCE":20,      #下板距離
-        "WALK_PARAM_YN": False, #是否使用自訂步態參數
-        "WALK_PARAM": dict(com_y_swing=-6, width_size=0, period_t=360, t_dsp=0.4,
-                            clearance=8, board_high=3, stand_height=50,
-                            com_height=40), #下板步態參數
+        "WALK_PARAM_YN": True, #是否使用自訂步態參數
+        "WALK_PARAM": dict( com_y_swing       = -3, 
+                            period_t          = 300,
+                            t_dsp             = 0.6,
+                            clearance         = 6, 
+                            board_high        = 4, 
+                            com_height        = 29.5,
+                            width_size        = 0, 
+                            stand_height      = 0    ), #下板步態參數
         "LC_CORRECT": False,      #下板站姿微調
         "LC_CORRECT_SECTOR": 210, #下板站姿微調sector
         "LC_U": False, #下板U形板
@@ -150,12 +185,17 @@ BOARD_LAYER_CONFIG = {
 
     6: {
         "LCDOWN": None, #下板前進量 (數值 or None)
-        "WARNING_DISTANCE": 15,   #危險距離
+        "WARNING_DISTANCE": 0,   #危險距離
         "GO_DISTANCE":20,      #下板距離
-        "WALK_PARAM_YN": False, #是否使用自訂步態參數
-        "WALK_PARAM": dict(com_y_swing=-6, width_size=0, period_t=360, t_dsp=0.4,
-                            clearance=8, board_high=3, stand_height=50,
-                            com_height=40), #下板步態參數
+        "WALK_PARAM_YN": True, #是否使用自訂步態參數
+        "WALK_PARAM": dict( com_y_swing       = -3, 
+                            period_t          = 300,
+                            t_dsp             = 0.6,
+                            clearance         = 6, 
+                            board_high        = 4, 
+                            com_height        = 29.5,
+                            width_size        = 0, 
+                            stand_height      = 0    ), #下板步態參數
         "LC_CORRECT": False,      #下板站姿微調
         "LC_CORRECT_SECTOR": 210, #下板站姿微調sector
         "LC_U": False, #下板U形板
@@ -243,9 +283,9 @@ class LiftandCarry(API):
                 lift_height  = float(1.5),
                 com_height   = float(29.5),  #質心高度
                 )    
-                time.sleep(1.5)
+                time.sleep(1)
                 self.sendbodyAuto(0)
-                time.sleep(1.5)
+                time.sleep(1)
                 self.sendBodySector(29)             #基礎站姿磁區                 
             self.init()
             self.sendSensorReset(True)
@@ -367,7 +407,7 @@ class LiftandCarry(API):
                 board_high   = float(self.board_cfg["walk_param"]["board_high"]),
                 com_height   = float(self.board_cfg["walk_param"]["com_height"]),
             )
-            time.sleep(4)
+            time.sleep(1)
             self.action_status = "準備上板" if self.board_cfg["group"] == "UP" else "準備下板"
 
             if self.board_cfg["lc_correct_enabled"]:
@@ -386,10 +426,10 @@ class LiftandCarry(API):
                 lift_height  = float(1.5),
                 com_height   = float(29.5),  #質心高度
             )           
-            time.sleep(4) 
+            time.sleep(1) 
             self.sendBodySector(29)                  #這是基本站姿的磁區
             self.action_status ="站立姿勢"
-            time.sleep(2)
+            time.sleep(1)
 
             if self.board_cfg["stand_correct_enabled"]:
                 self.sendBodySector(self.board_cfg["stand_correct_sector"])
@@ -638,7 +678,7 @@ class LiftandCarry(API):
         u_offset      = self.make_offset_profile(*u_params)
 
         cfg["active_offset"] = u_offset if cfg["u_shape"] else normal_offset
-        cfg["trigger_base"]  = GO_UP_DISTANCE if group == "UP" else GO_DOWN_DISTANCE
+        # cfg["trigger_base"]  = GO_UP_DISTANCE if group == "UP" else GO_DOWN_DISTANCE
         cfg["trigger_base"]  = cfg["go_distance"]
         return cfg
 
