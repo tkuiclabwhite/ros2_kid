@@ -2,6 +2,8 @@
 import rclpy
 import numpy as np
 import sys
+import json
+from std_msgs.msg import String
 # sys.path.append('/home/iclab/Desktop/kid_hurocup/src/strategy')  # 如果 strategy 不在 PYTHONPATH，才需要手動加路徑
 from strategy.API import API
 import time
@@ -30,6 +32,13 @@ BACK_ORIGIN_THETA = 0   # 後退的基準修正（通常後退要稍微修方向
 HEAD_Y_HIGH = 1800             # 抬頭最高
 HEAD_Y_LOW = 1400              # 低頭最低
 
+# =========================
+# 找球方式
+# =========================
+USE_YOLO = True                # True：用 YOLO（sp_yolo 節點）找球；False：用原本色模 SprintBall
+YOLO_TOPIC = '/sp/ball'        # sp_yolo 節點發布結果的 topic
+YOLO_TIMEOUT = 0.3             # 超過幾秒沒收到新結果，就當作沒看到球（避免拿舊資料一直動頭）
+
 # 用來把 speed / theta 綁在一起（前進一組、後退一組）
 class parameter:
     def __init__(self, speed, theta):
@@ -55,8 +64,10 @@ class SP():
         self.forward = parameter(FORWARD_START_SPEED, FORWARD_ORIGIN_THETA)
         self.backward = parameter(BACK_START_SPEED, BACK_ORIGIN_THETA)
 
-        # SprintBall：用影像找左右兩個顏色球（Blue/Red），合成中心與 size
-        self.sp_ball = SprintBall(tku_ros_api)
+        # 找球物件：兩者介面相同（find() / size / center）
+        # YoloBall  ：訂閱 sp_yolo 節點的 /sp/ball，整顆藍紅球一個框
+        # SprintBall：用色模找左右兩個顏色球（Blue/Red），合成中心與 size
+        self.sp_ball = YoloBall(tku_ros_api) if USE_YOLO else SprintBall(tku_ros_api)
 
         # ===== 掃描模式用的狀態變數 =====
         self.scan_dir = 1        # 掃描方向：1 = 往上，-1 = 往下
@@ -152,7 +163,11 @@ class SP():
         self.ball_found = self.sp_ball.find()
 
         if self.ball_found:
-           self.head_control()
+           # 只有「新的」辨識結果才動頭：YOLO 比主迴圈(30Hz)慢時，
+           # 同一個結果會被讀好幾次，每次都動頭會追過頭、上下抖
+           # （SprintBall 沒有 is_new，視為每次都是新的，行為跟原本一樣）
+           if getattr(self.sp_ball, 'is_new', True):
+               self.head_control()
            self.tku_ros_api.get_logger().info(f'[TRACK] head_y = {self.head_y}')  #前進or後退的頭
            return
 
@@ -376,6 +391,94 @@ class SprintBall:
             center_diff = 0
 
         return False
+
+
+class YoloBall:
+
+    #YoloBall 的找球方式：
+    #- 訂閱 sp_yolo 節點發布的 /sp/ball（JSON），整顆藍紅球是一個框
+    #- 長寬比檢查、挑最大框都已在 sp_yolo 節點做完，這裡只負責讀結果
+    #- 介面跟 SprintBall 一樣：find() 回傳 True/False，並更新 size / center
+    #- 座標系跟色模一樣是 320x240，所以 head_control 的 110~130 不用改
+    #- 注意：size 是框的面積 w*h，跟色模的像素數不同，status_check 的數字要重新校正
+
+    def __init__(self, tku_ros_api):
+        self.tku_ros_api = tku_ros_api
+
+        self.size = 0
+        self.center = Coordinate(0, 0)
+        self.is_new = False     # 這次 find() 拿到的是不是新的辨識結果（給 head_motor_update 判斷要不要動頭）
+
+        self.latest = None      # 最後一次收到的結果（dict）
+        self.recv_time = 0.0    # 最後一次收到的時間（本機時間，不用 header stamp，避免時鐘不同步）
+        self.recv_count = 0     # 收到幾筆
+        self.used_count = 0     # find() 已經用到第幾筆
+        self.last_warn_t = 0.0
+
+        # 掛在 API 節點上，主迴圈的 rclpy.spin_once(self) 就會處理 callback
+        tku_ros_api.create_subscription(String, YOLO_TOPIC, self._callback, 10)
+        tku_ros_api.get_logger().info(f'[YoloBall] 訂閱 {YOLO_TOPIC}')
+
+    def _callback(self, msg):
+        try:
+            self.latest = json.loads(msg.data)
+        except Exception as e:
+            self.tku_ros_api.get_logger().warn(f'[YoloBall] JSON 解析失敗：{e}')
+            return
+        self.recv_time = time.time()
+        self.recv_count += 1
+
+    def find(self):
+
+        #有新鮮的結果（YOLO_TIMEOUT 秒內）且 found=True 才算找到球。
+        #回傳 True/False。
+
+        self.is_new = False
+
+        if self.latest is None:
+            self._warn('[YoloBall] 還沒收到 /sp/ball，sp_yolo 節點有開嗎？')
+            return False
+
+        # 太久沒收到新結果：sp_yolo 當掉 / 卡住 / 相機斷線 => 當作沒看到球
+        if time.time() - self.recv_time > YOLO_TIMEOUT:
+            self._warn(f'[YoloBall] 超過 {YOLO_TIMEOUT}s 沒收到新結果，當作沒看到球')
+            return False
+
+        # 是不是新的結果（上次 find() 之後有沒有收到新的一筆）
+        if self.recv_count != self.used_count:
+            self.is_new = True
+            self.used_count = self.recv_count
+
+        msg = self.latest
+        print("yolo found :", msg.get('found'), " num :", msg.get('num'), " rejected :", msg.get('rejected'))
+        if not msg.get('found', False):
+            return False
+
+        try:
+            x, y, w, h = [int(v) for v in msg['bbox']]
+            cx, cy = [int(v) for v in msg['centroid']]
+            size = float(msg['area'])
+        except Exception:
+            return False
+
+        self.size = size
+        self.center = Coordinate(cx, cy)
+
+        # 網頁畫面上的框改由 sp_yolo 節點自己畫（沒看到球會自動隱藏），這裡不再畫
+        # self.tku_ros_api.drawImageFunction(1, 2, x, x + w, y, y + h, 0, 255, 0)
+
+        self.tku_ros_api.get_logger().info(
+            f"yolo_ball_size = {self.size}, center = ({cx}, {cy}), "
+            f"ratio = {msg.get('ratio')}, conf = {msg.get('conf')}"
+        )
+        return True
+
+    def _warn(self, text):
+        # 每秒最多印一次，不洗版
+        now = time.time()
+        if now - self.last_warn_t > 1.0:
+            self.last_warn_t = now
+            self.tku_ros_api.get_logger().warn(text)
 
 
 class ObjectInfo:
