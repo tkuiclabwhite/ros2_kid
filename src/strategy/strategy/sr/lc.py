@@ -13,7 +13,8 @@ import math
 import numpy as np
 import threading
 import cv2
-from rclpy.executors import MultiThreadedExecutor
+from rclpy.executors import MultiThreadedExecutor, ExternalShutdownException
+from rclpy.callback_groups import MutuallyExclusiveCallbackGroup
 from rclpy.node import Node
 from strategy.sr.calculate_edge import deep_calculate
 
@@ -80,11 +81,11 @@ BOARD_LAYER_CONFIG = {
         "WARNING_DISTANCE": 20,   #危險距離
         "GO_DISTANCE":40,      #上板距離
         "WALK_PARAM_YN": True, #是否使用自訂步態參數
-        "WALK_PARAM": dict( com_y_swing       = -3, 
+        "WALK_PARAM": dict( com_y_swing       = -2, 
                             period_t          = 300,
-                            t_dsp             = 0.6,
-                            clearance         = 6, 
-                            board_high        = 4, 
+                            t_dsp             = 0.5,
+                            clearance         = 7, 
+                            board_high        = 5, 
                             com_height        = 29.5,
                             width_size        = 0, 
                             stand_height      = 0    ),#上板步態參數
@@ -205,6 +206,7 @@ BOARD_LAYER_CONFIG = {
 
 DRAW_FUNCTION_FLAG         = True                 #影像繪圖開關
 START_LAYER                = 1
+SWITCH_HOLD_SEC            = 0.2                  #開關訊號要持續這麼久才算數(秒)，濾掉約 0.05 秒的誤跳
 BOARD_COLOR                = ["Green"  ,           #板子顏色(根據比賽現場調整)
                               "Blue"   ,           #Blue Red Yellow Green
                               "Red", 
@@ -246,6 +248,46 @@ FORWARD_PARAM              = 1
 #後退基礎參數
 BACK_PARAM                 = -1
 
+class SwitchFilter:
+    """開關防彈跳：訊號持續 hold_sec 以上才算數。
+
+    策略主迴圈會被 sleep 卡住十幾秒，所以訊號到達時間由獨立的 callback 記錄，
+    主迴圈再用 poll() 取結果。期間若有真正的 STOP 會先記住，不會漏掉。
+    """
+    def __init__(self, hold_sec):
+        self.hold_sec     = hold_sec
+        self.raw          = False
+        self.confirmed    = False
+        self.since        = 0.0
+        self.stop_pending = False
+        self.lock         = threading.Lock()
+
+    def _settle(self, now):
+        if self.raw != self.confirmed and now - self.since >= self.hold_sec:
+            self.confirmed = self.raw
+            if not self.raw:
+                self.stop_pending = True
+
+    def update(self, raw, now):
+        """收到訊號時呼叫；回傳 True 表示剛剛濾掉一次誤跳"""
+        with self.lock:
+            self._settle(now)
+            if raw == self.raw:
+                return False
+            self.raw   = raw
+            self.since = now
+            return raw == self.confirmed
+
+    def poll(self, now):
+        """主迴圈每輪呼叫，回傳目前應採用的 is_start"""
+        with self.lock:
+            self._settle(now)
+            if self.stop_pending:
+                self.stop_pending = False
+                return False
+            return self.confirmed
+
+
 class LiftandCarry(API):
 #LC主策略
     def __init__(self,edge):
@@ -258,7 +300,30 @@ class LiftandCarry(API):
         self.printer_thread = StatusPrinterThread(self)
         self.printer_thread.start()
 
-        self.timer = self.create_timer(0.05, self.main)
+        # 開關改用獨立的 callback group，主迴圈 sleep 時也能即時記錄訊號時間
+        self.switch_filter = SwitchFilter(SWITCH_HOLD_SEC)
+        self.destroy_subscription(self.dio_sub)
+        self.dio_sub = self.create_subscription(
+            Dio, '/package/dioarray', self._on_switch, 10,
+            callback_group=MutuallyExclusiveCallbackGroup())
+
+        self.timer = self.create_timer(0.05, self._main_tick)
+
+    def _on_switch(self, msg):
+        if self.switch_filter.update(msg.strategy, time.monotonic()):
+            self.get_logger().warn(f"[開關] 忽略短於 {SWITCH_HOLD_SEC} 秒的誤跳")
+
+    def _main_tick(self):
+        is_start = self.switch_filter.poll(time.monotonic())
+        if is_start != self.is_start:
+            self.is_start = is_start
+            self.get_logger().info(f"[開關] {'START' if is_start else 'STOP'}")
+        try:
+            self.main()
+        except Exception:
+            # Ctrl+C 後 ROS 已關閉，跑到一半的動作無法再發布，屬正常；其他錯誤照常拋出
+            if rclpy.ok():
+                raise
 
     def main(self):
         self.sendHeadMotor(1,self.head_Horizontal,100)#水平
@@ -417,6 +482,7 @@ class LiftandCarry(API):
             self.now_forward,self.forward = self.board_cfg["forward_value"], self.board_cfg["forward_value"]
             self.now_translation,self.translation = 0,0
             self.now_theta,self.theta = 0,0
+            self.action_status = f"執行{'上' if self.board_cfg['group']=='UP' else '下'}板指令 (layer {self.layer}, walking_mode={1 if self.board_cfg['group']=='UP' else 2})"
             self.sendBodyAutoCmd(x=self.board_cfg["forward_value"], walking_mode=(1 if self.board_cfg["group"]=="UP" else 2))
             time.sleep(3)
             self.sendGaitParameter(                
@@ -431,9 +497,11 @@ class LiftandCarry(API):
             self.action_status ="站立姿勢"
             time.sleep(1)
 
-            if self.board_cfg["stand_correct_enabled"]:
-                self.sendBodySector(self.board_cfg["stand_correct_sector"])
-                self.action_status = "上板看板子站姿調整" if self.board_cfg["group"] == "UP" else "下板看板子站姿調整"
+            # 上/下板完成後看「下一塊板子」的站姿，要用下一層的設定 (例如上完第3層後 layer 會變 4，應為下板站姿)
+            next_cfg = self.get_board_config(self.layer + 1)
+            if next_cfg["stand_correct_enabled"]:
+                self.sendBodySector(next_cfg["stand_correct_sector"])
+                self.action_status = "上板看板子站姿調整" if next_cfg["group"] == "UP" else "下板看板子站姿調整"
                 time.sleep(1)
 
             self.forward,self.now_forward = FORWARD_CORRECTION,FORWARD_CORRECTION
@@ -486,6 +554,8 @@ class LiftandCarry(API):
             if self.now_translation >1000 and self.now_forward >2000:
                 self.now_forward = 2000
             #速度調整
+            th = [round(self.board_cfg["trigger_base"] + o, 1) for o in self.board_cfg["active_offset"]]
+            self.action_status = f"連續步態找{'上' if self.board_cfg['group']=='UP' else '下'}板 (需 distance 全部 < {th})"
             self.sendContinuousValue(self.now_forward,self.now_translation,self.now_theta)
             self.sendbodyAuto(1)
 
@@ -806,12 +876,39 @@ class StatusPrinterThread(threading.Thread):
         self.lc = lc_node  # 傳入 LiftandCarry 的實體
         self.daemon = True # 設定為 Daemon Thread，這樣主程式結束時它會自動關閉
         self.running = True
+        self._exited = False
+        # 診斷用：判斷影像資料是否還在更新
+        self._last_label_id = None
+        self._label_stale_since = time.time()
+
+    def _enter_fullscreen(self):
+        # 切換到終端機備用畫面(全屏)並隱藏游標
+        sys.stdout.write("\033[?1049h\033[?25l\033[2J\033[H")
+        sys.stdout.flush()
+
+    def _exit_fullscreen(self):
+        # 恢復游標並回到原本的終端機畫面
+        # 只能送一次：重複送 ?1049l 會把游標拉回舊位置，蓋掉後面印出的訊息
+        if self._exited:
+            return
+        self._exited = True
+        try:
+            sys.stdout.write("\033[?25h\033[?1049l")
+            sys.stdout.flush()
+        except Exception:
+            pass
 
     def run(self):
-        # 設定更新頻率，例如 0.1 秒更新一次畫面
-        while self.running and rclpy.ok():
-            self.val_print()
-            time.sleep(0.1)
+        import atexit
+        self._enter_fullscreen()
+        atexit.register(self._exit_fullscreen)
+        try:
+            # 設定更新頻率，例如 0.1 秒更新一次畫面
+            while self.running and rclpy.ok():
+                self.val_print()
+                time.sleep(0.1)
+        finally:
+            self._exit_fullscreen()
 
     def val_print(self):
         # 確保初始化完成後才印出，避免一開始讀不到屬性報錯
@@ -826,11 +923,31 @@ class StatusPrinterThread(threading.Thread):
                 target_distance = [round(board_cfg["trigger_base"] + o, 1) for o in board_cfg["active_offset"]]
             else:
                 target_distance = "尚未初始化"
-            # 清除終端機畫面並回到最左上角
-            sys.stdout.write("\033[H\033[J")
-            
+
+            # ---- 診斷：目標板顏色在影像中是否存在、資料是否還在更新 ----
+            now_t = time.time()
+            label = getattr(self.lc.edge, 'new_label_matrix_flatten', [])
+            if id(label) != self._last_label_id:
+                self._last_label_id = id(label)
+                self._label_stale_since = now_t
+            label_age = now_t - self._label_stale_since
+            nb = self.lc.now_board
+            if nb is not None and len(label) > 0:
+                target_px = label.count(nb.color_parameter)
+            else:
+                target_px = 0
+            if nb is not None:
+                objs = getattr(self.lc, "object_sizes", [])
+                sizes = objs[nb.color] if len(objs) > nb.color else []
+                det_info = f"{len(sizes)} 個, 最大 {max(sizes) if sizes else 0:.0f}"
+            else:
+                det_info = "無 now_board"
+            diag = (f"label 影像目標色像素: {target_px}  (label 已 {label_age:.1f}s 沒更新)\n"
+                    f"偵測到目標色物件    : {det_info}\n"
+                    f"edge.layer/color    : {getattr(self.lc.edge, 'layer', None)} / {getattr(self.lc.edge, 'color', None)}\n"
+                    f"first_in / gait_stop: {getattr(self.lc, 'first_in', None)} / {getattr(self.lc, 'walkinggait_stop', None)}\n")
             # 格式化輸出字串
-            sys.stdout.write(f"\
+            text = (f"\
 #==============系統狀態==============#\n\
 is_start         : {self.lc.is_start}\n\
 layer            : {self.lc.layer} ({board_color_str})\n\
@@ -845,6 +962,7 @@ imu_yaw          : {self.lc.imu_rpy[2]:.2f}\n\
 board_size       : {self.lc.now_board.target_size if self.lc.now_board else 0}\n\
 distance         : {self.lc.distance}\n\
 next_distance    : {self.lc.next_distance}\n\
+{diag}\
 target_distance  : {target_distance}\n\
 #===============當前動作===============#\n\
 action_status    : {getattr(self.lc, 'action_status', 'None')}\n\
@@ -853,6 +971,8 @@ function_detail  : {getattr(self.lc, 'func_detail', 'None')}\n\
 #====================================#\n\
 label_matrix_flatten:{self.lc.v_label_matrix_flatten}\n\
 ")
+            # 全屏刷新：清除整個畫面(含捲動緩衝)並回到左上角，整個畫面一次寫出避免閃爍
+            sys.stdout.write("\033[H\033[2J\033[3J" + text)
             sys.stdout.flush()
         except Exception as e:
             # 避免輸出時發生不可預期的錯誤導致 Thread 死掉
@@ -860,10 +980,21 @@ label_matrix_flatten:{self.lc.v_label_matrix_flatten}\n\
 
 
 
+class EdgeNode(deep_calculate):
+    """影像邊緣計算；Ctrl+C 後 ROS 已關閉，處理到一半的影像無法再發布，直接略過"""
+    def convert(self, imgmsg):
+        try:
+            super().convert(imgmsg)
+        except Exception:
+            # 其他錯誤照常拋出
+            if rclpy.ok():
+                raise
+
+
 def main(args=None):
     rclpy.init(args=args)
     # global edge
-    edge = deep_calculate(5, 1)
+    edge = EdgeNode(5, 1)
     edge.slope = 0
     # lc = LiftandCarry()    
 
@@ -876,12 +1007,18 @@ def main(args=None):
 
     try:
         executor.spin()
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, ExternalShutdownException):
         pass
     finally:
+        # 先關掉狀態畫面，回到原本的終端機畫面後再收尾
+        lc.printer_thread.running = False
+        lc.printer_thread.join(timeout=1.0)
+        executor.shutdown()
         lc.destroy_node()
         edge.destroy_node()
-        rclpy.shutdown()
+        # Ctrl+C 時 rclpy 已自動 shutdown，避免重複呼叫
+        if rclpy.ok():
+            rclpy.shutdown()
 
 if __name__ == '__main__':
     main()
