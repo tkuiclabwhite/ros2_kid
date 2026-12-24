@@ -39,24 +39,6 @@ ROUTE_PLAN_FLAG            = True
 180度 10秒
 '''
 
-#[FORWARD,TRANSLATION,THETA,TIME......] 0,0,0,0
-ROUTE_PLAN_LAYER_ONE       = [0,0,0,0]
-ROUTE_PLAN_LAYER_TWO       = [0,0,0,0]
-ROUTE_PLAN_LAYER_TREE      = [0,0,0,0]
-ROUTE_PLAN_LAYER_FORE      = [0,0,0,0]
-ROUTE_PLAN_LAYER_FIVE      = [0,0,0,0]
-ROUTE_PLAN_LAYER_SIX       = [0,0,0,0]
-ROUTE_PLAN_LAYER_SEVEN     = [0,0,0,0]
-ROUTE_PLAN = [
-                ROUTE_PLAN_LAYER_ONE,
-                ROUTE_PLAN_LAYER_TWO,
-                ROUTE_PLAN_LAYER_TREE,
-                ROUTE_PLAN_LAYER_FORE,
-                ROUTE_PLAN_LAYER_FIVE,
-                ROUTE_PLAN_LAYER_SIX,
-                ROUTE_PLAN_LAYER_SEVEN
-             ]
-
 BOARD_LAYER_CONFIG = {
     "UP" :{
         "LCUP": 20000,               #上板前進量
@@ -73,10 +55,10 @@ BOARD_LAYER_CONFIG = {
                             width_size        = 0, 
                             stand_height      = 0    ), #上板步態參數
         "NORMAL_OFFSET" : [1,3,1],#[中心值,邊緣值,曲率] [2,2,1](2,2,2,2,2,2) / [1,4,1](4,2,1,1,2,4) / [1,4,0.5](4,2,1,1,2,4)
-        "U_OFFSET"      : [6,4,2] #[中心值,邊緣值,曲率] [6,4,2](2,2,3,3,2,2) /
     },
 
     1: {
+        "ROUTE_PLAN": [0,0,0,0], #路徑規劃 [FORWARD,TRANSLATION,THETA,TIME,...]
         "LCUP": None, #上板前進量 (數值 or None)
         "WARNING_DISTANCE": 20,   #危險距離
         "GO_DISTANCE":40,      #上板距離
@@ -91,10 +73,11 @@ BOARD_LAYER_CONFIG = {
                             stand_height      = 0    ),#上板步態參數
         "LC_CORRECT": False,      #上板站姿微調
         "LC_CORRECT_SECTOR": 29, #上板站姿微調sector
-        "LC_U": False, #上板U形板
+        "LC_U": False, #U形板 False=一般 / [左左,左中,左右,右左,右中,右右] 越大越早觸發
     },
 
     2: {
+        "ROUTE_PLAN": [0,0,0,0], #路徑規劃 [FORWARD,TRANSLATION,THETA,TIME,...]
         "LCUP": None, #上板前進量 (數值 or None)
         "WARNING_DISTANCE": 20,   #危險距離
         "GO_DISTANCE":40,      #上板距離
@@ -109,10 +92,11 @@ BOARD_LAYER_CONFIG = {
                             stand_height      = 0    ),#上板步態參數
         "LC_CORRECT": False,      #上板站姿微調
         "LC_CORRECT_SECTOR": 29, #上板站姿微調sector
-        "LC_U": False, #上板U形板
+        "LC_U": [2,4,6,6,4,2], #U形板 False=一般 / [左左,左中,左右,右左,右中,右右] 越大越早觸發
     },
 
     3: {
+        "ROUTE_PLAN": [0,0,0,0], #路徑規劃 [FORWARD,TRANSLATION,THETA,TIME,...]
         "LCUP": 20000, #上板前進量 (數值 or None)
         "WARNING_DISTANCE": 20,   #危險距離
         "GO_DISTANCE":40,      #上板距離
@@ -127,14 +111,33 @@ BOARD_LAYER_CONFIG = {
                             stand_height      = 0    ),#上板步態參數
         "LC_CORRECT": False,      #上板站姿微調
         "LC_CORRECT_SECTOR": 29, #上板站姿微調sector
-        "LC_U": False, #上板U形板
+        "LC_U": False, #U形板 False=一般 / [左左,左中,左右,右左,右中,右右] 越大越早觸發
     },
+    
+    4: {
+            "ROUTE_PLAN": [0,0,0,0], #路徑規劃 [FORWARD,TRANSLATION,THETA,TIME,...]
+            "LCUP": 20000, #上板前進量 (數值 or None)
+            "WARNING_DISTANCE": 20,   #危險距離
+            "GO_DISTANCE":40,      #上板距離
+            "WALK_PARAM_YN": True, #是否使用自訂步態參數
+            "WALK_PARAM": dict( com_y_swing       = -3, 
+                                period_t          = 300,
+                                t_dsp             = 0.6,
+                                clearance         = 6, 
+                                board_high        = 4, 
+                                com_height        = 29.5,
+                                width_size        = 0, 
+                                stand_height      = 0    ),#上板步態參數
+            "LC_CORRECT": False,      #上板站姿微調
+            "LC_CORRECT_SECTOR": 29, #上板站姿微調sector
+            "LC_U": False, #U形板 False=一般 / [左左,左中,左右,右左,右中,右右] 越大越早觸發
+        },
 
     "DOWN" :{
         "LCDOWN": 20000,               #下板前進量
         "STAND_CORRECT": True,      #下板看板子站姿
         "STAND_CORRECT_SECTOR": 29, #下板看板子站姿sector
-        "WARNING_DISTANCE": 0,   #危險距離
+        "WARNING_DISTANCE": 5,   #危險距離
         "GO_DISTANCE":20,      #下板距離
         "WALK_PARAM": dict( com_y_swing       = -3, 
                             period_t          = 300,
@@ -145,30 +148,12 @@ BOARD_LAYER_CONFIG = {
                             width_size        = 0, 
                             stand_height      = 0    ), #下板步態參數
         "NORMAL_OFFSET" : [1,3,1], #[中心值,邊緣值,曲率] [2,2,1](2,2,2,2,2,2) / [1,4,1](4,2,1,1,2,4)
-        "U_OFFSET"      : [2,6,2]  #[中心值,邊緣值,曲率] [2,6,2](3,2,1,1,2,3)
-    },
-
-    4: {
-        "LCDOWN": None, #下板前進量 (數值 or None)
-        "WARNING_DISTANCE": 0,   #危險距離
-        "GO_DISTANCE":20,      #下板距離
-        "WALK_PARAM_YN": True, #是否使用自訂步態參數
-        "WALK_PARAM": dict( com_y_swing       = -3, 
-                            period_t          = 300,
-                            t_dsp             = 0.6,
-                            clearance         = 6, 
-                            board_high        = 4, 
-                            com_height        = 29.5,
-                            width_size        = 0, 
-                            stand_height      = 0    ), #下板步態參數
-        "LC_CORRECT": False,      #下板站姿微調
-        "LC_CORRECT_SECTOR": 210, #下板站姿微調sector
-        "LC_U": False, #下板U形板
     },
 
     5: {
+        "ROUTE_PLAN": [0,0,0,0], #路徑規劃 [FORWARD,TRANSLATION,THETA,TIME,...]
         "LCDOWN": None, #下板前進量 (數值 or None)
-        "WARNING_DISTANCE": 0,   #危險距離
+        "WARNING_DISTANCE": 5,   #危險距離
         "GO_DISTANCE":20,      #下板距離
         "WALK_PARAM_YN": True, #是否使用自訂步態參數
         "WALK_PARAM": dict( com_y_swing       = -3, 
@@ -181,12 +166,13 @@ BOARD_LAYER_CONFIG = {
                             stand_height      = 0    ), #下板步態參數
         "LC_CORRECT": False,      #下板站姿微調
         "LC_CORRECT_SECTOR": 210, #下板站姿微調sector
-        "LC_U": False, #下板U形板
+        "LC_U": False, #U形板 False=一般 / [左左,左中,左右,右左,右中,右右] 越大越早觸發
     },
 
     6: {
+        "ROUTE_PLAN": [0,0,0,0], #路徑規劃 [FORWARD,TRANSLATION,THETA,TIME,...]
         "LCDOWN": None, #下板前進量 (數值 or None)
-        "WARNING_DISTANCE": 0,   #危險距離
+        "WARNING_DISTANCE": 5,   #危險距離
         "GO_DISTANCE":20,      #下板距離
         "WALK_PARAM_YN": True, #是否使用自訂步態參數
         "WALK_PARAM": dict( com_y_swing       = -3, 
@@ -199,8 +185,46 @@ BOARD_LAYER_CONFIG = {
                             stand_height      = 0    ), #下板步態參數
         "LC_CORRECT": False,      #下板站姿微調
         "LC_CORRECT_SECTOR": 210, #下板站姿微調sector
-        "LC_U": False, #下板U形板
+        "LC_U": [6,4,2,2,4,6], #U形板 False=一般 / [左左,左中,左右,右左,右中,右右] 越大越早觸發
     },
+
+    7: {
+        "ROUTE_PLAN": [0,0,0,0], #路徑規劃 [FORWARD,TRANSLATION,THETA,TIME,...]
+        "LCDOWN": None, #下板前進量 (數值 or None)
+        "WARNING_DISTANCE": 5,   #危險距離
+        "GO_DISTANCE":20,      #下板距離
+        "WALK_PARAM_YN": True, #是否使用自訂步態參數
+        "WALK_PARAM": dict( com_y_swing       = -3, 
+                            period_t          = 300,
+                            t_dsp             = 0.6,
+                            clearance         = 6, 
+                            board_high        = 4, 
+                            com_height        = 29.5,
+                            width_size        = 0, 
+                            stand_height      = 0    ), #下板步態參數
+        "LC_CORRECT": False,      #下板站姿微調
+        "LC_CORRECT_SECTOR": 210, #下板站姿微調sector
+        "LC_U": False, #U形板 False=一般 / [左左,左中,左右,右左,右中,右右] 越大越早觸發
+    },
+    
+    8: {
+            "ROUTE_PLAN": [0,0,0,0], #路徑規劃 [FORWARD,TRANSLATION,THETA,TIME,...]
+            "LCDOWN": None, #下板前進量 (數值 or None)
+            "WARNING_DISTANCE": 5,   #危險距離
+            "GO_DISTANCE":20,      #下板距離
+            "WALK_PARAM_YN": True, #是否使用自訂步態參數
+            "WALK_PARAM": dict( com_y_swing       = -3, 
+                                period_t          = 300,
+                                t_dsp             = 0.6,
+                                clearance         = 6, 
+                                board_high        = 4, 
+                                com_height        = 29.5,
+                                width_size        = 0, 
+                                stand_height      = 0    ), #下板步態參數
+            "LC_CORRECT": False,      #下板站姿微調
+            "LC_CORRECT_SECTOR": 210, #下板站姿微調sector
+            "LC_U": False, #U形板 False=一般 / [左左,左中,左右,右左,右中,右右] 越大越早觸發
+        }
 }
 
 
@@ -208,12 +232,19 @@ DRAW_FUNCTION_FLAG         = True                 #影像繪圖開關
 START_LAYER                = 1
 SWITCH_HOLD_SEC            = 0.2                  #開關訊號要持續這麼久才算數(秒)，濾掉約 0.05 秒的誤跳
 BOARD_COLOR                = ["Green"  ,           #板子顏色(根據比賽現場調整)
-                              "Blue"   ,           #Blue Red Yellow Green
+                              "Blue"   ,           #Blue Red Yellow Green White
                               "Red", 
                               "Yellow" , 
+                              "White",
+                              "Yellow",
                               "Red"    , 
                               "Blue"   , 
                               "Green"]              
+UP_LAYERS                  = 4                    #上板層數 (增減板子時: 改 BOARD_COLOR、UP_LAYERS、BOARD_LAYER_CONFIG 的層數)
+TOTAL_LAYERS               = len(BOARD_COLOR) - 1 #總層數 (自動計算，不用改)
+FIRST_DOWN_LAYER           = UP_LAYERS + 1        #第一個下板層 (自動計算，不用改)
+assert sorted(k for k in BOARD_LAYER_CONFIG if isinstance(k, int)) == list(range(1, TOTAL_LAYERS + 1)), \
+    f"BOARD_LAYER_CONFIG 要有第 1~{TOTAL_LAYERS} 層 (BOARD_COLOR 有 {len(BOARD_COLOR)} 個顏色)"
 #----------#                       右腳           左腳
 #                              左 ,  中,  右|  左,  中,   右
 FOOT                       = [93, 116, 136, 165, 190, 220]
@@ -327,7 +358,7 @@ class LiftandCarry(API):
 
     def main(self):
         self.sendHeadMotor(1,self.head_Horizontal,100)#水平
-        if self.layer < 4:
+        if self.layer <= UP_LAYERS:
             self.sendHeadMotor(2,self.head_Vertical,100)#垂直
         else:
             self.sendHeadMotor(2,self.head_Vertical,100)#垂直
@@ -357,7 +388,7 @@ class LiftandCarry(API):
 
         elif self.is_start == True:
         #開啟LC策略
-            if self.layer < 7:
+            if self.layer <= TOTAL_LAYERS:
                 if self.walkinggait_stop and self.first_in:
                     self.sendBodySector(29)             #基礎站姿磁區
                     self.action_status ="站立姿勢"
@@ -375,7 +406,7 @@ class LiftandCarry(API):
                     self.first_in         = False
                     self.route_plan(self.layer)
                 elif self.walkinggait_stop and not self.first_in:
-                    if self.layer > 3:
+                    if self.layer > UP_LAYERS:
                         self.find_board()
                         if (self.distance[0] == 0 and self.distance[1] == 0 and self.distance[2] == 0 and self.distance[3] == 0) or \
                            (self.distance[2] == 0 and self.distance[3] == 0 and self.distance[4] == 0 and self.distance[5] == 0) or \
@@ -428,7 +459,7 @@ class LiftandCarry(API):
 
     def find_board(self):
     #獲取板子資訊、距離資訊
-        if self.layer < 6:
+        if self.layer < TOTAL_LAYERS:
             self.next_board.update()
         self.now_board.update()
         if self.last_board is not None:
@@ -443,7 +474,7 @@ class LiftandCarry(API):
         for i in range(6):
             self.distance[i],now_edge_point[i] = self.return_real_board(outset=FOOTBOARD_LINE,x=FOOT[i],board=self.now_board.color_parameter)
         #-----------------#
-        if self.layer != 6 or self.layer != 3:
+        if self.layer != TOTAL_LAYERS or self.layer != UP_LAYERS:
         #除了上最頂層和下最底層以外,偵測上下板空間
             for i in range(6):
                 if now_edge_point[i]>240:
@@ -516,13 +547,13 @@ class LiftandCarry(API):
             self.layer += 1                          #層數加一
             self.board_cfg = self.get_board_config(self.layer) 
             self.walkinggait_stop   = True
-            if self.layer < 7:
+            if self.layer <= TOTAL_LAYERS:
                 self.edge.color = ObjectInfo.color_dict[BOARD_COLOR[self.layer]]
                 self.edge.layer = self.layer
                 self.now_board  = ObjectInfo(BOARD_COLOR[self.layer],'Board',self)   #設定當前尋找的板子
                 self.last_board = None 
-                if self.layer != 4:
-                    if self.layer != 6:
+                if self.layer != FIRST_DOWN_LAYER:
+                    if self.layer != TOTAL_LAYERS:
                         self.next_board = ObjectInfo(BOARD_COLOR[self.layer+1],'Board',self) #設定下一個尋找的板子
                     self.last_board = ObjectInfo(BOARD_COLOR[self.layer-2],'Board',self) #設定前一個板子
                 else:
@@ -576,7 +607,7 @@ class LiftandCarry(API):
 
             return 'ready_to_lc'
         else:
-            if (self.layer < 4) and (min(self.distance) <= cfg["warning_distance"]):
+            if (self.layer <= UP_LAYERS) and (min(self.distance) <= cfg["warning_distance"]):
                 if max(self.distance[0:3])>30:
                     self.forward = BACK["MIN"] + FORWARD_CORRECTION
                     self.translation = RIGHT_THETA * TRANSLATION["NORMAL"] + TRANSLATION_CORRECTION
@@ -597,7 +628,7 @@ class LiftandCarry(API):
                     self.forward = BACK["MIN"] + FORWARD_CORRECTION
                     self.theta_change()
                     self.state = "!!!小心踩板,後退(上板)!!!"
-            elif self.layer >= 4 and (min(self.distance) <= cfg["warning_distance"]):
+            elif self.layer > UP_LAYERS and (min(self.distance) <= cfg["warning_distance"]):
                 if self.distance[0] < cfg["go_distance"] and min(self.distance[3:6]) > cfg["go_distance"]:
                     self.forward = BACK["MIN"] + FORWARD_CORRECTION
                     self.translation = RIGHT_THETA * TRANSLATION["MIN"] + TRANSLATION_CORRECTION
@@ -668,8 +699,8 @@ class LiftandCarry(API):
             self.theta = 0 + THETA_CORRECTION
             self.angle = '直走'
 
-        # 特殊情況處理：當 `layer == 4`，且斜率過大時，保持直行
-        if slope > 10 and self.layer == 4:
+        # 特殊情況處理：當第一個下板層，且斜率過大時，保持直行
+        if slope > 10 and self.layer == FIRST_DOWN_LAYER:
             self.theta = 0 + THETA_CORRECTION
 
     def return_real_board(self,x,board,outset):
@@ -691,20 +722,21 @@ class LiftandCarry(API):
     def route_plan(self, now_layer):
         if ROUTE_PLAN_FLAG:
             self.current_func = "路徑規劃 (route_plan)"
+            plan = self.board_cfg["route_plan"]
             # 計算總步驟數
-            total_steps = len(ROUTE_PLAN[now_layer-1]) // 4
+            total_steps = len(plan) // 4
             
             for t in range(total_steps):                
                 start = self.get_clock().now().nanoseconds / 1e9
-                target_time = ROUTE_PLAN[now_layer-1][3+4*t]
+                target_time = plan[3+4*t]
                 end = start
                 
                 time.sleep(1) # 啟動步態後穩定時間
 
                 # 設定目標值
-                self.forward     = ROUTE_PLAN[now_layer-1][0+4*t] + FORWARD_CORRECTION
-                self.translation = ROUTE_PLAN[now_layer-1][1+4*t] + TRANSLATION_CORRECTION
-                self.theta       = ROUTE_PLAN[now_layer-1][2+4*t] + THETA_CORRECTION
+                self.forward     = plan[0+4*t] + FORWARD_CORRECTION
+                self.translation = plan[1+4*t] + TRANSLATION_CORRECTION
+                self.theta       = plan[2+4*t] + THETA_CORRECTION
                 
                 # 同步 Now 值，讓儀表板顯示當前發送的速度
                 self.now_forward, self.now_translation, self.now_theta = self.forward, self.translation, self.theta
@@ -724,7 +756,7 @@ class LiftandCarry(API):
             self.func_detail = ""
     
     def get_board_config(self, layer):
-        group = "UP" if layer < 4 else "DOWN"
+        group = "UP" if layer <= UP_LAYERS else "DOWN"
         base_cfg = BOARD_LAYER_CONFIG[group]
         override = BOARD_LAYER_CONFIG.get(layer, {})
         forward_key = "LCUP" if group == "UP" else "LCDOWN"
@@ -737,17 +769,15 @@ class LiftandCarry(API):
         cfg["stand_correct_sector"]  = base_cfg["STAND_CORRECT_SECTOR"]
         cfg["lc_correct_enabled"]    = override.get("LC_CORRECT", False)
         cfg["lc_correct_sector"]     = override.get("LC_CORRECT_SECTOR", base_cfg["STAND_CORRECT_SECTOR"])
-        cfg["u_shape"]               = override.get("LC_U", False)
+        cfg["route_plan"]            = override.get("ROUTE_PLAN", [])
 
         cfg["warning_distance"]      = override.get("WARNING_DISTANCE") or base_cfg["WARNING_DISTANCE"]
         cfg["go_distance"]           = override.get("GO_DISTANCE") or base_cfg["GO_DISTANCE"]
 
-        normal_params = override.get("NORMAL_OFFSET", base_cfg["NORMAL_OFFSET"])
-        u_params      = override.get("U_OFFSET", base_cfg["U_OFFSET"])
-        normal_offset = self.make_offset_profile(*normal_params)
-        u_offset      = self.make_offset_profile(*u_params)
-
-        cfg["active_offset"] = u_offset if cfg["u_shape"] else normal_offset
+        lc_u = override.get("LC_U", False)
+        assert not lc_u or len(lc_u) == 6, f"第{layer}層 LC_U 要填6個數值: {lc_u}"
+        cfg["u_shape"]       = bool(lc_u)
+        cfg["active_offset"] = list(lc_u) if lc_u else self.make_offset_profile(*override.get("NORMAL_OFFSET", base_cfg["NORMAL_OFFSET"]))
         # cfg["trigger_base"]  = GO_UP_DISTANCE if group == "UP" else GO_DOWN_DISTANCE
         cfg["trigger_base"]  = cfg["go_distance"]
         return cfg
