@@ -640,7 +640,7 @@ deep L R         : {deep.aa[14]} {deep.aa[18]}\n\
             send.drawImageFunction(2,1,0,0,0,0,0,0,0)#右邊深度
             send.drawImageFunction(3,1,0,0,0,0,255,255,255)#畫面中心 (白色)
             send.drawImageFunction(4,1,int(self.image.deep_x*10 if self.image.deep_x > 0 else (self.image.deep_x+32)*10),\
-                               int(self.image.deep_x*10 if self.image.deep_x > 0 else (self.image.deep_x+32)*10),0,240,255,0,0)#dx (紅色)            
+                int(self.image.deep_x*10 if self.image.deep_x > 0 else (self.image.deep_x+32)*10),0,240,255,0,0)#dx (紅色)            
             send.drawImageFunction(5,1,0,0,0,0,0,0,0)#左邊黃通 
             send.drawImageFunction(6,1,0,0,0,0,0,0,0)#右邊黃通 
             send.drawImageFunction(7,1,0,0,0,0,0,0,0)#中間黃通                

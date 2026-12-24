@@ -1,0 +1,24 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>rl_driver</name>
+  <version>0.6.2</version>
+  <description>小人型 RL 策略實機部署（v6.x）：腿部 Dynamixel driver（50 Hz、先讀後寫、弧度介面）+ 策略節點 + 只讀檢查工具</description>
+  <maintainer email="iclab@todo.todo">iclab</maintainer>
+  <license>TODO</license>
+
+  <depend>rclpy</depend>
+  <depend>std_msgs</depend>
+  <depend>sensor_msgs</depend>
+  <depend>geometry_msgs</depend>
+  <depend>tku_msgs</depend>
+  <depend>dynamixel_sdk</depend>
+  <depend>rcl_interfaces</depend>
+  <exec_depend>python3-numpy</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
+  <!-- onnxruntime 用 pip 裝（機器人上已經有 onnxruntime_gpu-1.18.0 的 wheel） -->
+
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>

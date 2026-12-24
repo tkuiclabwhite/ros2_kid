@@ -1,0 +1,79 @@
+# rl_driver 套件的設定。最上層的 key 是「節點名稱」（launch 裡的 name）。
+# 改完要重新 colcon build（用 --symlink-install 的話改完重開節點就好）。
+# ⚠️ 數字的型別要跟程式宣告的一樣：小數一定要寫小數點（3.0，不能寫 3），整數不能寫小數點。
+
+# ---------------- 馬達 driver（rl_driver_node.py，全身 ID 1~23 + RL 腿部模式）----------------
+# rl_policy.launch.py 裡節點名稱是 dynamixel_driver（網頁 NodeMonitor 認這個名字），launch 會讀這一段的內容傳進去；
+# rl_check.launch.py / ros2 run 時節點名稱是 rl_driver，直接用這一段
+rl_driver:
+  ros__parameters:
+    ports: ["/dev/U2D2_P1", "/dev/U2D2_P2", "/dev/U2D2_P3"]
+    baudrate: 1000000
+    rate_hz: 50.0
+    read_current: false        # 同原本 driver（也可用 /set_motor_read 或 ros2 param set 切換）；速度一定會讀
+    max_step_rad: 0.6          # 每次寫入目標最多變化（原本 0.1；v6.2 走路最多約 0.37）
+    cmd_timeout_s: 0.2         # 超過這麼久沒收到指令 → 停在原地
+    stats_period_s: 5.0
+    p_gain: 800                # RL 模式腿的位置環增益（v6.2 訓練用的值）；-1 = 不寫。離開 RL 模式會寫回開機時讀到的值
+    i_gain: 0
+    d_gain: 0
+    write_on_command: true     # 收到指令馬上寫（少一個週期延遲）；false = 原本的「下一圈才寫」
+    fast_clear: true           # 送封包前不等 flush；false = SDK 原本的做法（對照用）
+    hip_pitch_forward_deg: 0.0    # 髖 pitch 前傾補償 [度]（只影響 RL 模式）：正 = 上身前傾（ID 12 刻度減、ID 18 刻度加）；0.0 = 不補償
+                                  #   12/14：10.0 → 0.0（跟機器人上原本的設定一樣）；v6.3 以後訓練的站姿本身就前傾 8.7°，不用再補
+    leg_zero_ticks: [2048, 2009, 2048, 2048, 2048, 2048, 2048, 2048, 2048, 2048, 2048, 2048]   # ID 10~21 腿打直時的刻度（192.168.1.58：12/10 重新裝舵盤校正，全部 2048）
+                                  #   12/14：以 .58 為主；.59 之後也會重新校正成 2048（還沒校正前 .59 要改成它自己的刻度，或拿掉這行用程式內的 .59 預設表）
+
+# ---------------- 策略（policy_node.py）----------------
+rl_policy:
+  ros__parameters:
+    model: "v6_10_model_35485.onnx"        # 放在套件的 models/ 裡；也可以寫絕對路徑（12/14：v6.2 → v6.10）
+    # IMU（/package/sensorpackage）
+    imu_axes: "+x,-y,-z"                   # 身體 x = +感測器 x、身體 y = −感測器 y、身體 z = −感測器 z（rl_check 確認）
+    quat_convention: "sensor_to_world"     # rl_check 會告訴你哪一個對
+    imu_trim_deg: [0.0, 0.0]               # IMU 裝歪的補償 [roll, pitch]（度）（12/14：跟機器人上原本的設定一樣；上實機後再校正）
+    gravity_ref: "accel"                   # accel = 站姿靜止時用加速度計量重力方向；sim = 用模擬站姿的值
+    sim_stand_gravity: [0.0, 0.0, 0.0]     # gravity_ref = sim 時用；全 0 = 依模型自動（v6.2 正直、v6.3 前傾 8.7°）
+    lift_height_cm: 3.0                    # 抬腳高度 [cm]（只有 v6.3 模型有效，2~5 cm；執行中可用 /rl/lift_height 改）
+    stance: "auto"                         # 站姿版本：auto = 看 onnx 的標記（沒有標記就看維度：47 = v6.2、48 = v6.3）；
+                                           #   v6.4 的模型一定要用 tools/export_onnx.py 匯出（有標記），或這裡直接寫 "v6.4"
+                                           #   v6.5 ~ v6.10 的站姿跟 v6.4 一樣，標記也是 v6.4
+    cmd_range: "auto"                      # 12/14：速度指令範圍（kid_policy_core.CMD_SPEC）：auto = 看 onnx 記的訓練資料夾名稱
+                                           #   （…_v6_10_ft/… → v6.6 以後的範圍，代號 "v6.10"），看不出來就跟站姿版本；也可以直接寫 "v6.4" / "v6.10"
+                                           #   v6.4 / v6.5：vx 0.10~0.25、vy 0.10~0.25、wz 0.10~0.30
+                                           #   v6.6 以後：vx 0.01~0.30、vy 0.01~0.10、wz 0.01~0.30
+                                           #   三軸各自：小於最小值的一半 → 0，其他夾在 [最小值, 指令上限]
+    # ⬇ 指令上限：只能在這裡改（網頁不能改），改完重開 rl_policy 才生效；網頁 Velocity 的輸入範圍會自動跟著這裡
+    cmd_limit: [0.0, 0.0, 0.0]             # 12/14：vx / vy / wz 指令上限（±）；0 = 用訓練最大值（0.30 / 0.10 / 0.30）
+                                           #   設得比訓練大 = 實機試超出範圍的指令，例如 [0.4, 0.2, 0.4]；最多 0.5 / 0.3 / 0.8（controller.CMD_HARD_LIMIT）
+    runtime_params_file: "~/rl_logs/rl_runtime_params.yaml"   # 12/14：網頁 Parameter → Send 的抬腳高度存在這裡
+    load_runtime_params: true              # 12/14：啟動時讀回上面那個檔案（蓋過這份 yaml 的 lift_height_cm）；false = 只用 yaml
+    ref_acc_std_max: 0.05                  # 抓重力參考時，加速度計標準差上限 [g]（機身在晃就不抓）
+    # 速度指令（整理成訓練範圍）
+    # 下面 5 個只給 v6.3 以前的模型用；v6.4 以後的指令範圍見上面的 cmd_range
+    walk_vx_min: 0.10
+    walk_vx_max: 0.25
+    turn_wz_min: 0.15
+    turn_wz_max: 0.30
+    allow_walk_turn: false                 # false = 走路只直走；原地轉才有 wz
+    cmd_timeout_s: 0.5
+    # 狀態機 / 安全
+    ramp_s: 3.0
+    ramp_back_s: 1.0
+    settle_s: 1.0
+    policy_blend_s: 0.5
+    stop_timeout_s: 2.0
+    joint_timeout_s: 0.1
+    joint_timeout_ramp_s: 0.5            # RAMP（剛開扭力、移到站姿）時的關節資料逾時
+    imu_timeout_s: 0.15
+    max_tilt_deg: 35.0
+    max_step_policy: 0.6
+    # 記錄
+    log_dir: "~/rl_logs"
+    stats_period_s: 5.0
+
+# ---------------- 檢查工具（check_node.py，用 ros2 run 跑時要加 --params-file 才會讀到）----------------
+rl_check:
+  ros__parameters:
+    imu_axes: "+x,-y,-z"
+    imu_trim_deg: [0.0, 0.0]

@@ -27,6 +27,7 @@ setup(
             'ar  = strategy.ar.ar:main',
             'bb  = strategy.bb.bb:main',
             'sp  = strategy.sp.sp:main',
+            'sp_yolo = strategy.sp.sp_yolo_node:main',   # 短跑 YOLO 藍紅球辨識節點
             'obs = strategy.obs.obs:main',
             'sr  = strategy.sr.sr:main',      # 斯巴達：sr [lc|bm]，不加預設 lc
             'rc  = strategy.rc.rc:main',      # 攀岩

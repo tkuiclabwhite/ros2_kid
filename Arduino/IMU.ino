@@ -43,7 +43,7 @@ void setup() {
                DMP_FEATURE_GYRO_CAL |
                DMP_FEATURE_SEND_RAW_ACCEL |
                DMP_FEATURE_SEND_CAL_GYRO,
-               20);          // FIFO 輸出頻率 (Hz)
+               50);          // FIFO 輸出頻率 (Hz)
 
   SerialPort.println("#INFO=READY");
 }

@@ -166,7 +166,7 @@ class UnifiedSensorNode(Node):
         # 讀取原本 imu_node.py 的參數
         self.declare_parameter('port', '/dev/ttyACM0')
         self.declare_parameter('baud', 115200)
-        self.declare_parameter('pub_hz', 20.0)
+        self.declare_parameter('pub_hz', 50.0)
         self.declare_parameter('open_wait_sec', 2.0)
         self.declare_parameter('print_imu', False)       # true 時每秒在終端機印出帶標籤的 IMU 數值
         self.declare_parameter('print_hz', 1.0)

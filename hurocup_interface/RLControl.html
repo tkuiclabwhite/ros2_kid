@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html>
+
+<head lang="en">
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0">
+	<link rel="SHORTCUT ICON" href="./picture/icon.png">
+	<link rel="stylesheet" type="text/css" href="./css/style.css">
+	<title>RL Interface</title>
+	<!--
+	  RL Interface（12/12 重新設計，樣板 = WalkingInterface.html）。放在 hurocup_interface 資料夾（跟 WalkingInterface.html 同一層）。
+	  需要 rl_driver 的 rl_policy.launch.py（rl_driver_node + rl_policy + motionpackage + rosbridge 9090）。
+	  用到的 topic（都是現有的，沒有新增 ROS 介面）：
+	    發布 /rl/enable            std_msgs/Bool             Enter RL：true（開扭力、3 秒移到 RL 站姿）
+	    發布 /rl/go                std_msgs/Bool             Enter RL：true（站好、抓到重力參考後自動進站立模式）
+	    發布 /rl/cmd_vel           geometry_msgs/Twist       速度指令，每 100 ms 送一次；Walking 沒按下時一律送 0
+	                                                         linear.x = X（前 +）、linear.y = Y（左 +）、angular.z = Z（左轉 +）
+	    發布 /set_torque           std_msgs/Int16MultiArray  Exit RL 第 1 步：[10, 1] → rl_driver_node 把腿交回 lab、停在原地
+	    發布 /package/StandExecute std_msgs/Bool             Exit RL 第 2 步：true → motionpackage 讀 stand.ini 回站姿（= Motion 頁的 stand 按鈕）
+	    發布 /rl/params            std_msgs/String           12/14：Parameter 的 Send，JSON {"lift_height_cm": 3.5}
+	                                                         rl_policy 收到 → 套用 → 終端機印出全部參數 → 存到 ~/rl_logs/rl_runtime_params.yaml（下次啟動讀回）
+	                                                         （原本的 /rl/lift_height 網頁不再用，rl_policy 還是收）
+	    發布 /sensorset            tku_msgs/SensorSet        IMU reset（RL 進行中不能按：策略的重力參考會跳掉）
+	    訂閱 /rl/status            std_msgs/String           rl_policy 狀態文字（2 Hz）：狀態、模式
+	    訂閱 /rl/params_state      std_msgs/String           12/14：rl_policy 目前生效的參數 JSON（每秒 + 改完馬上）：
+	                                                         打開網頁時把抬腳高度填進 Parameter；指令上限（rl_driver.yaml 的 cmd_limit）決定 Velocity 能輸入的範圍
+	    訂閱 /package/sensorpackage tku_msgs/SensorPackage   IMU roll / pitch / yaw
+	  鍵盤：W/S = X ±0.01、A/D = Y ±0.01、Q/E = Z ±0.01（按住不放每 0.1 秒連續加減）、R = 全部歸 0（游標在輸入框時不作用）
+	  指令範圍（12/14）：Velocity 夾在 rl_policy 的指令上限（/rl/params_state；預設 = 訓練最大值 0.3 / 0.1 / 0.3）。
+	    上限只能改 rl_driver.yaml 的 cmd_limit（網頁不能改，避免不熟系統的人直接改），改完重開 rl_policy
+	-->
+	<style>
+		section {
+			background-color: #333;
+			padding: 10px;
+			margin: 10px;
+			border: 2px black solid;
+			color: white;
+		}
+
+		body {
+			width: auto;
+			min-width: 1100px;
+			height: 1000px;
+			overflow: visible;
+			background-size: cover;
+			background-image: url(./picture/red_filter_image.jpg);
+		}
+
+		body.online {
+			background-image: url(./picture/Background.jpg);
+		}
+
+		.strategy-box {
+			display: inline-block;
+			background-color: #222;
+			border: 1px solid #444;
+			border-radius: 5px;
+			padding: 8px 20px;
+			box-shadow: inset 0 0 10px #000;
+			text-align: center;
+			min-width: 120px;
+		}
+
+		.strategy-label {
+			color: #888;
+			font-size: 12px;
+			text-transform: uppercase;
+			display: block;
+			margin-bottom: 3px;
+		}
+
+		.state-name {
+			color: #00D600;
+			font-family: 'Consolas', 'Monaco', monospace;
+			font-size: 22px;
+			font-weight: bold;
+			text-shadow: 0 0 8px rgba(0, 214, 0, 0.5);
+		}
+
+		.state-name.dim { color: #888; text-shadow: none; }
+		.state-name.warn { color: #f5c542; text-shadow: 0 0 8px rgba(245, 197, 66, 0.5); }
+		.state-name.bad { color: #ff4d4d; text-shadow: 0 0 8px rgba(255, 77, 77, 0.5); }
+
+		/* 三欄：IMU | 模式 + 速度指令 | 參數 */
+		#control {
+			display: grid;
+			grid-template-columns: 340px 420px 340px;   /* 左右兩欄一樣寬 → 中間的 Velocity 正好在 RL Interface 正下方 */
+			grid-template-rows: auto auto;
+			justify-content: center;
+			align-items: stretch;                         /* 同一列的方塊一樣高 */
+			margin: 20px auto;
+		}
+
+		#ModeControl { grid-column: 2; grid-row: 1; text-align: center; }
+		#SensorValue { grid-column: 1; grid-row: 2; text-align: center; width: 200px; justify-self: end; }   /* 寬度同 WalkingInterface */
+		#VelocityCommand { grid-column: 2; grid-row: 2; text-align: center; }                              /* 400 px，同 WalkingInterface */
+		#Parameter { grid-column: 3; grid-row: 2; text-align: center; width: 300px; justify-self: start; }
+
+		.title { font-size: 23px; font-weight: bold; }
+
+		#ModeControl { align-self: start; justify-self: center; width: 200px; padding: 6px 10px; }
+		#SensorValue, #VelocityCommand, #Parameter { min-height: 320px; }     /* 三個方塊一樣高（往下拉長） */
+		#ModeControl .title { font-size: 20px; }
+		#ModeControl .strategy-box { min-width: 100px; margin: 4px 0 6px; padding: 2px 12px; }
+		#ModeControl .state-name { font-size: 17px; }
+
+		td { padding: 2px 4px; }
+		button:disabled { opacity: 0.45; cursor: not-allowed; }
+	</style>
+	<script src="./js/config.js"></script>
+	<script type="text/javascript" src="./js/roslib/eventemitter2.min.js"></script>
+	<script type="text/javascript" src="./js/roslib/roslib.min.js"></script>
+</head>
+
+<body>
+	<!-- NAV BAR -->
+	<ul>
+		<li class="logo" style="width: 226px;">
+			<a target="_blank" href="index.html" class="logo"><img id="logoimg" src="./resources/TKU_ICLab/iclablogo-02.png"></a>
+		</li>
+		<li><a target="_blank" class="navbarright" href="WalkingInterface.html">Walking</a></li>
+		<li><a target="_blank" class="navbarright" href="MotionControlInterface.html">Motion</a></li>
+		<li><a target="_blank" class="navbarright" href="ImageProcessInterface.html">ImageProcess</a></li>
+		<li class="dropdown">
+			<a class="navbarright" href="#">Tools ▾</a>
+			<ul class="dropdown-menu">
+				<li><a target="_blank" href="RecordInterface.html">RecordInterface</a></li>
+				<li><a target="_blank" href="NodeMonitor.html">NodeMonitor</a></li>
+				<li><a target="_blank" href="MotorMonitor.html">MotorMonitor</a></li>
+				<li><a target="_blank" href="API.html">ROS2API</a></li>
+				<li><a target="_blank" href="miniDRC.html">miniDRC</a></li>
+				<li><a target="_blank" href="RobotViewer.html">RobotViewer</a></li>
+				<li><a target="_blank" href="WaveformMonitor.html">WaveformMonitor</a></li>
+			</ul>
+		</li>
+		<li><a target="_blank" class="navbarright" style="text-decoration:underline;" href="RLControl.html">RL</a></li>
+	</ul>
+	<br>
+	<!-- 左上：連線狀態 + rl_policy 狀態 -->
+	<div style="padding-left: 20px; height: 120px;">
+		<div style="height: 50px;">
+			<p id="connected" style="color:#00D600; display:none; font-size: 20px; margin: 0;">Connected</p>
+			<p id="xfer-rate" style="color:#ccc; font-family: Consolas, Monaco, monospace; font-size: 13px; margin: 2px 0 0 0;">
+				TX 0 B/s (0.0 msg/s)  |  RX 0 B/s (0.0 msg/s)
+			</p>
+		</div>
+		<div class="strategy-box" style="margin-top: 10px;">
+			<span class="strategy-label">RL State</span>
+			<span id="rlStateName" class="state-name dim">---</span>
+		</div>
+	</div>
+
+	<div id="head" align="center">
+		<h1 align="center" id="header" style="color: white;">RL Interface</h1>
+		<table>
+			<tr>
+				<td>
+					<select style="height:25px; margin-right: 5px;" id="addressSelect">
+						<option value="localhost">localhost</option>
+					</select>
+				</td>
+				<td>
+					<button type="button" style="width:110px; height:25px;" id="changeAddressButton" onclick="enterAddress()">Enter Address</button>
+				</td>
+			</tr>
+		</table>
+	</div>
+
+	<div id="control">
+		<!-- 進出 RL、Walking -->
+		<section id="ModeControl">
+			<div class="title">Mode</div>
+			<div class="strategy-box">
+				<span id="modeName" class="state-name dim">OFF</span>
+			</div>
+			<br>
+			<button type="button" id="rlButton" style="width: 120px; height: 34px; margin: 2px;" onclick="toggleRL()">Enter RL</button>
+		</section>
+
+		<!-- IMU -->
+		<section id="SensorValue">
+			<div class="title">Sensor_Value</div>
+			<table style="margin: 8px auto 0;">
+				<tr>
+					<td style="color:#888; font-size: 18px">IMU:</td>
+				</tr>
+				<tr>
+					<td>Roll:</td>
+					<td><input type="text" id="Roll" value="0" style="width: 70px" readonly></td>
+				</tr>
+				<tr>
+					<td>Pitch:</td>
+					<td><input type="text" id="Pitch" value="0" style="width: 70px" readonly></td>
+				</tr>
+				<tr>
+					<td>Yaw:</td>
+					<td><input type="text" id="Yaw" value="0" style="width: 70px" readonly></td>
+				</tr>
+			</table>
+			<button type="button" id="imuResetButton" style="width: 100px; height: 40px; margin-top: 8px;" onclick="imuReset()">IMU reset</button>
+		</section>
+
+		<!-- 速度指令 -->
+		<section id="VelocityCommand">
+			<div class="title">Velocity</div>
+			<table style="margin: 8px auto 10px;">
+				<tr>
+					<td>X</td>
+					<td><input type="text" id="Xvalue" value="0.00" onchange="changeValue(0, this.value)"></td>
+					<td style="color:#888">m/s</td>
+				</tr>
+				<tr>
+					<td>Y</td>
+					<td><input type="text" id="Yvalue" value="0.00" onchange="changeValue(1, this.value)"></td>
+					<td style="color:#888">m/s</td>
+				</tr>
+				<tr>
+					<td>Z</td>
+					<td><input type="text" id="Zvalue" value="0.00" onchange="changeValue(2, this.value)"></td>
+					<td style="color:#888">rad/s</td>
+				</tr>
+			</table>
+			<button type="button" style="width: 110px; height: 40px; margin: 2px;" onclick="resetCmd()">Reset</button>
+			<button type="button" id="walkingButton" style="width: 110px; height: 40px; margin: 2px;" onclick="toggleWalking()">Walking</button>
+		</section>
+
+		<!-- 參數 -->
+		<section id="Parameter">
+			<div class="title">Parameter</div>
+			<br>
+			<table style="margin: 0 auto;">
+				<tr>
+					<td>lift_height</td>
+					<td><input type="text" id="lift_height" value="3.0" style="width: 140px"></td>
+					<td style="color:#888">cm</td>
+				</tr>
+			</table>
+			<button type="button" style="width: 80px; height: 40px; margin-top: 9px;" id="sendButton" onclick="Send()">Send</button>
+		</section>
+	</div>
+
+	<script>
+		// ============================================================ 設定
+		const STEP = 0.01;                 // 每按一次鍵盤（按住不放每 REPEAT_MS 再加 / 減一次）
+		let CMD_LIMIT = [0.3, 0.1, 0.3];   // X / Y / Z 輸入範圍（±）；12/14 起 = rl_policy 的指令上限（/rl/params_state 的 cmd_limit_eff，
+		                                   //   來源是 rl_driver.yaml 的 cmd_limit，網頁不能改）
+		const REPEAT_MS = 100;             // 按住鍵盤不放：每 100 ms 再加 / 減一次
+		const LIFT_MIN = 2.0, LIFT_MAX = 5.0;
+		const EXIT_WAIT_MS = 2000;         // Exit RL 時正在走路：先送 0，最多等這麼久讓它停到站立模式
+		const STAND_DELAY_MS = 300;        // Exit RL：/set_torque 之後隔多久送 StandExecute（讓 driver 先把腿交回 lab）
+
+		// ============================================================ 狀態
+		const $ = id => document.getElementById(id);
+		let ros = null, connected = false, myAddress = window.ROBOT_CONFIG.ip;
+		let pub = {};
+		let cmd = [0, 0, 0];               // X, Y, Z（網頁上的值）
+		let walking = false;               // Walking 按下才真的送 cmd
+		let rlState = null;                // IDLE / RAMP / STAND / POLICY / STOPPING / FAULT；null = 沒收到 /rl/status
+		let policyMode = null;             // POLICY 時：'STAND' 或 'WALK'
+		let lastStatusT = 0;
+		let exiting = false;               // Exit RL 進行中
+		let savedLift = null;              // Save 存起來的抬腳高度
+		let paramsLoaded = false;          // 已經從 /rl/params_state 填過一次 Parameter（之後只在 Send 後更新，不蓋掉正在打的字）
+		let refillParams = false;          // Send 之後：用 rl_policy 回報的實際值再填一次
+
+		// ============================================================ 連線（同 WalkingInterface 的 Enter Address）
+		function enterAddress() {
+			myAddress = $('addressSelect').value;
+			connectRos();
+		}
+
+		function connectRos() {
+			if (ros) { try { ros.close(); } catch (e) { } }
+			const r = new ROSLIB.Ros({ url: 'ws://' + myAddress + ':9090' });
+			ros = r;
+			r.on('connection', () => { if (ros === r) { hookTransferMeter(r.socket); setConnected(true); createTopics(); } });
+			r.on('error', () => { if (ros === r) setConnected(false); });
+			r.on('close', () => { if (ros === r) setConnected(false); });
+		}
+
+		function setConnected(on) {
+			connected = on;
+			$('connected').style.display = on ? 'inline' : 'none';
+			document.body.classList.toggle('online', on);
+			if (!on) { rlState = null; policyMode = null; setWalking(false); paramsLoaded = false; }
+			updateUI();
+		}
+
+		// 傳輸速度（同 WalkingInterface）：rosbridge WebSocket 每秒收發的位元組與訊息數
+		const xfer = { tx: 0, rx: 0, txN: 0, rxN: 0, t: performance.now() };
+		function xferSize(d) {
+			if (typeof d === 'string') return new Blob([d]).size;
+			if (d instanceof Blob) return d.size;
+			return (d && d.byteLength !== undefined) ? d.byteLength : 0;
+		}
+		function hookTransferMeter(sock) {
+			if (!sock || sock.__xferHooked) return;
+			sock.__xferHooked = true;
+			const send = sock.send.bind(sock);
+			sock.send = d => { xfer.tx += xferSize(d); xfer.txN++; return send(d); };
+			sock.addEventListener('message', ev => { xfer.rx += xferSize(ev.data); xfer.rxN++; });
+		}
+		function fmtRate(b) {
+			return b >= 1048576 ? (b / 1048576).toFixed(2) + ' MB/s' : (b >= 1024 ? (b / 1024).toFixed(1) + ' KB/s' : b.toFixed(0) + ' B/s');
+		}
+		setInterval(() => {
+			const now = performance.now(), dt = (now - xfer.t) / 1000;
+			xfer.t = now;
+			if (dt > 0) $('xfer-rate').innerText = 'TX ' + fmtRate(xfer.tx / dt) + ' (' + (xfer.txN / dt).toFixed(1) + ' msg/s)  |  '
+				+ 'RX ' + fmtRate(xfer.rx / dt) + ' (' + (xfer.rxN / dt).toFixed(1) + ' msg/s)';
+			xfer.tx = xfer.rx = xfer.txN = xfer.rxN = 0;
+		}, 1000);
+
+		function topic(name, type) { return new ROSLIB.Topic({ ros: ros, name: name, messageType: type }); }
+
+		function createTopics() {
+			pub.enable = topic('/rl/enable', 'std_msgs/msg/Bool');
+			pub.go = topic('/rl/go', 'std_msgs/msg/Bool');
+			pub.cmd = topic('/rl/cmd_vel', 'geometry_msgs/msg/Twist');
+			pub.torque = topic('/set_torque', 'std_msgs/msg/Int16MultiArray');
+			pub.stand = topic('/package/StandExecute', 'std_msgs/msg/Bool');
+			pub.params = topic('/rl/params', 'std_msgs/msg/String');
+			pub.sensorSet = topic('/sensorset', 'tku_msgs/SensorSet');
+			topic('/rl/status', 'std_msgs/msg/String').subscribe(m => onStatus(m.data));
+			topic('/rl/params_state', 'std_msgs/msg/String').subscribe(m => onParamsState(m.data));
+			topic('/package/sensorpackage', 'tku_msgs/SensorPackage').subscribe(m => {
+				$('Roll').value = parseInt(m.roll);
+				$('Pitch').value = parseInt(m.pitch);
+				$('Yaw').value = parseInt(m.yaw);
+			});
+		}
+
+		// ============================================================ /rl/status
+		function onStatus(s) {
+			lastStatusT = performance.now();
+			const st = s.match(/^([A-Z]+)/);
+			rlState = st ? st[1] : null;
+			const md = s.match(/模式 (\S+)/);
+			policyMode = (rlState === 'POLICY' && md) ? (md[1] === '站立' ? 'STAND' : 'WALK') : null;
+			if (rlState !== 'POLICY') setWalking(false);          // 只有策略在跑時才能走
+			updateUI();
+		}
+
+		setInterval(() => {                                      // rl_policy 超過 2 秒沒狀態 → 當成沒開
+			if (connected && lastStatusT && performance.now() - lastStatusT > 2000 && rlState !== null) {
+				rlState = null; policyMode = null; setWalking(false); paramsLoaded = false; updateUI();   // rl_policy 重開 → 再讀一次參數
+			}
+		}, 500);
+
+		function inRL() { return rlState !== null && rlState !== 'IDLE'; }
+
+		function updateUI() {
+			// 左上 RL State
+			const sn = $('rlStateName');
+			sn.textContent = !connected ? '---' : (rlState || 'NO POLICY');
+			sn.className = 'state-name ' + (!connected || !rlState ? 'dim'
+				: rlState === 'FAULT' ? 'bad' : (rlState === 'POLICY' ? '' : (rlState === 'IDLE' ? 'dim' : 'warn')));
+			// 中間 Mode
+			let mode = 'OFF', cls = 'dim';
+			if (exiting) { mode = 'EXIT'; cls = 'warn'; }
+			else if (rlState === 'FAULT') { mode = 'FAULT'; cls = 'bad'; }
+			else if (rlState === 'POLICY') { mode = policyMode || 'STAND'; cls = ''; }
+			else if (inRL()) { mode = 'ENTERING'; cls = 'warn'; }
+			$('modeName').textContent = mode;
+			$('modeName').className = 'state-name ' + cls;
+			// 按鈕
+			$('rlButton').textContent = inRL() ? 'Exit RL' : 'Enter RL';
+			$('rlButton').disabled = !connected || rlState === null || exiting;
+			$('walkingButton').disabled = !connected || rlState !== 'POLICY' || exiting;
+			$('walkingButton').classList.toggle('button_active', walking);
+			$('imuResetButton').disabled = !connected || inRL();
+		}
+
+		// ============================================================ 進出 RL
+		function pubBool(name, v) { if (pub[name]) pub[name].publish(new ROSLIB.Message({ data: v })); }
+
+		function toggleRL() {
+			if (!connected || exiting) return;
+			if (inRL()) exitRL(); else enterRL();
+		}
+
+		function enterRL() {
+			setWalking(false);
+			pubBool('enable', true);
+			pubBool('go', true);
+		}
+
+		function exitRL() {
+			setWalking(false);                                   // cmd 馬上變 0
+			exiting = true; updateUI();
+			const t0 = performance.now();
+			const wait = setInterval(() => {                     // 正在走路 → 等它停到站立模式（雙腳著地）再交回
+				if (policyMode === 'WALK' && performance.now() - t0 < EXIT_WAIT_MS) return;
+				clearInterval(wait);
+				pub.torque.publish(new ROSLIB.Message({ layout: { dim: [], data_offset: 0 }, data: [10, 1] }));
+				setTimeout(() => { pubBool('stand', true); exiting = false; updateUI(); }, STAND_DELAY_MS);
+			}, 50);
+		}
+
+		// ============================================================ Walking
+		function setWalking(on) {
+			if (walking === on) return;
+			walking = on;
+			if (on === false) sendCmd();                          // 放開時馬上送一次 0
+			updateUI();
+		}
+
+		function toggleWalking() {
+			if (rlState !== 'POLICY' || exiting) return;
+			setWalking(!walking);
+		}
+
+		// ============================================================ 速度指令
+		function clampCmd(i, v) { return Math.round(Math.max(-CMD_LIMIT[i], Math.min(CMD_LIMIT[i], v)) * 100) / 100; }
+
+		function showCmd() {
+			$('Xvalue').value = cmd[0].toFixed(2);
+			$('Yvalue').value = cmd[1].toFixed(2);
+			$('Zvalue').value = cmd[2].toFixed(2);
+		}
+
+		function changeValue(i, text) {
+			const v = parseFloat(text);
+			if (isFinite(v)) cmd[i] = clampCmd(i, v);
+			showCmd();
+		}
+
+		function stepAxis(i, dir) { cmd[i] = clampCmd(i, cmd[i] + dir * STEP); showCmd(); }
+
+		function resetCmd() { cmd = [0, 0, 0]; showCmd(); sendCmd(); }
+
+		function sendCmd() {
+			if (!connected || !pub.cmd || !inRL()) return;
+			const c = walking ? cmd : [0, 0, 0];
+			pub.cmd.publish(new ROSLIB.Message({ linear: { x: c[0], y: c[1], z: 0 }, angular: { x: 0, y: 0, z: c[2] } }));
+		}
+
+		setInterval(sendCmd, 100);                               // rl_policy 0.5 秒沒收到就當成 0
+
+		document.addEventListener('visibilitychange', () => { if (document.hidden) setWalking(false); });
+
+		// ============================================================ 參數（Send = 先存再送）
+		function Save() {                                        // 夾在 2~5 cm，欄位改成實際會送的值
+			let h = parseFloat($('lift_height').value);
+			if (!isFinite(h)) h = savedLift !== null ? savedLift : 3.0;
+			h = Math.max(LIFT_MIN, Math.min(LIFT_MAX, h));
+			savedLift = Math.round(h * 10) / 10;
+			$('lift_height').value = savedLift.toFixed(1);
+		}
+
+		function Send() {
+			Save();
+			if (!connected || !pub.params) return;
+			refillParams = true;
+			pub.params.publish(new ROSLIB.Message({ data: JSON.stringify({ lift_height_cm: savedLift }) }));
+		}
+
+		function onParamsState(text) {                           // rl_policy 目前生效的參數
+			let s;
+			try { s = JSON.parse(text); } catch (e) { return; }
+			if (s.cmd_limit_eff) {
+				CMD_LIMIT = s.cmd_limit_eff;
+				cmd = cmd.map((v, i) => clampCmd(i, v));         // 上限變小 → 目前的速度也夾進來
+				showCmd();
+			}
+			if (!paramsLoaded || refillParams) {
+				if (s.has_lift) $('lift_height').value = (+s.lift_height_cm).toFixed(1);
+				paramsLoaded = true;
+				refillParams = false;
+			}
+		}
+
+		// ============================================================ IMU reset
+		function imuReset() {
+			if (!connected || inRL() || !pub.sensorSet) return;
+			pub.sensorSet.publish(new ROSLIB.Message({ reset: true }));
+		}
+
+		// ============================================================ 鍵盤
+		let lastRepeatT = 0;
+		document.addEventListener('keydown', e => {
+			const tag = (e.target.tagName || '').toLowerCase();
+			if (tag === 'input' || tag === 'select' || tag === 'textarea') return;
+			if (e.repeat) {                                    // 按住不放 → 連續加減，但最快每 REPEAT_MS 一次
+				const now = performance.now();
+				if (now - lastRepeatT < REPEAT_MS) return;
+				lastRepeatT = now;
+			}
+			switch (e.key.toLowerCase()) {
+				case 'w': stepAxis(0, +1); break;
+				case 's': stepAxis(0, -1); break;
+				case 'a': stepAxis(1, +1); break;
+				case 'd': stepAxis(1, -1); break;
+				case 'q': stepAxis(2, +1); break;
+				case 'e': stepAxis(2, -1); break;
+				case 'r': resetCmd(); break;
+			}
+		});
+
+		showCmd();
+		updateUI();
+		window.addEventListener('load', () => connectRos());
+	</script>
+</body>
+
+</html>

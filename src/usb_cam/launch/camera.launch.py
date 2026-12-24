@@ -83,7 +83,7 @@ def generate_launch_description():
         parameters=[
             {'port': '/dev/ttyACM0'},
             {'baud': 115200},
-            {'pub_hz': 20.0},
+            {'pub_hz': 50.0},
         ],
     )
 
