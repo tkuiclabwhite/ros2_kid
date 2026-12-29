@@ -25,13 +25,13 @@ HEAD_HEIGHT     = 1450 #頭高，位置為馬達目標刻度，2048為正朝前�
 HEAD_HEIGHT_    = 2300
 FOCUS_MATRIX    = [7, 7, 7, 7, 8, 8, 8, 8, 8, 8, 9, 9, 9, 10, 10, 11, 11, 10, 10, 9, 9, 9, 8, 8, 8, 8, 8, 8, 7, 7, 7, 7]
 #===========================================
-STAY_X                          = -400
+STAY_X                          = -700
 STAY_Y                          = -100
 STAY_THETA                      = 0
 #=========================================== 
 MAX_FORWARD_X                   = 2600                                                    
 MAX_FORWARD_Y                   = 0
-MAX_FORWARD_THETA               = 0
+MAX_FORWARD_THETA               = 2
 #=========================================== 
 SMALL_FORWARD_X                 = 1500                                                     
 SMALL_FORWARD_Y                 = 0
@@ -41,10 +41,10 @@ SMALL_BACK_X                    = -1700
 SMALL_BACK_Y                    = 100
 SMALL_BACK_THETA                = -0.5
 #=========================================== 
-IMU_RIGHT_X                     = -500
+IMU_RIGHT_X                     = -600
 IMU_RIGHT_Y                     = 500 
 #===========================================                 
-TURN_RIGHT_X                    = -500                                             
+TURN_RIGHT_X                    = -600                                             
 TURN_RIGHT_Y                    = 500                                                
 TURN_RIGHT_THETA                = -4       #3 
 #=========================================== 
@@ -55,11 +55,11 @@ TURN_LEFT_X                     = -600
 TURN_LEFT_Y                     = -450                                              
 TURN_LEFT_THETA                 = 4       #3
 #===========================================
-SLOPE_RIGHT_TRANSLATE_X         = -600  
+SLOPE_RIGHT_TRANSLATE_X         = -650  
 SLOPE_RIGHT_TRANSLATE_Y         = -900
 SLOPE_RIGHT_TRANSLATE_THETA     = -1
 #===========================================
-SLOPE_LEFT_TRANSLATE_X          = -550
+SLOPE_LEFT_TRANSLATE_X          = -850
 SLOPE_LEFT_TRANSLATE_Y          = 900
 SLOPE_LEFT_TRANSLATE_THETA      = 0
 #===========================================
@@ -443,6 +443,7 @@ class Normal_Obs_Parameter: #計算各種深度
 
             if abs(self.yellow_rightside - self.yellow_leftside) < YY_WALKWAY:
                 status.yellow_state = "通道不夠大"
+                self.yellow_move = False    
                 self.YY_small = True
                 if (yellow_right_center > 160) and (yellow_left_center > 160):
                     status.yellow_line = "線在右"
@@ -481,6 +482,7 @@ class Normal_Obs_Parameter: #計算各種深度
                         self.line_at_right = True
                         self.line_at_left = False
         else:
+            self.yellow_move = False    
             self.YY_2 = False
             self.YY_small = False
             status.yellow_line = ""
@@ -1323,7 +1325,7 @@ class Obs(Node): #各種避障動作
 
     def initt(self):
         self.image.line_at_right    = False
-        self.line_at_right_single   = False
+        self.line_at_right_single   = False 
         self.image.line_at_left     = False
         self.line_at_left_single    = False
         self.image.yy               = False
@@ -1336,6 +1338,7 @@ class Obs(Node): #各種避障動作
         status.turnHead_state       = ""
         status.turnHead_line_at     = ""
         self.image.yellow_move      = False
+        self.image.yellow_through   = False
         self.imu_ok                 = False
         self.need_imu_back          = True
         self.door_at_left           = False

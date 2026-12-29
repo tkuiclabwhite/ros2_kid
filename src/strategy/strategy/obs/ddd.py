@@ -141,7 +141,7 @@ class deep_calculate(Node):
             else:
                 self.slope = (self.Ymin - self.y1) / (self.Xmin - self.x1)
 
-            self.degree = int(math.degrees(self.slope))
+            self.degree = int(math.degrees(math.atan(self.slope)))  #!
 
         self.first_red = True
         self.b = True
