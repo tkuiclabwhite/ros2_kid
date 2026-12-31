@@ -65,6 +65,8 @@ SLOPE_LEFT_TRANSLATE_THETA      = 0
 #===========================================
 YY_WALKWAY            =     100 #黃黃通道大小
 YY_ERRO               =     15 #黃黃通道中心與畫面中心誤差值
+YELLOW_FRONT_DEEP     = 8  # 中央深度小於此值時，確認出口前方障礙物；需實機調整
+YELLOW_FRONT_FRAMES   = 3  # 連續新的影像結果確認次數
 #===========================================     
 CRMAX           = 120 # red door 前後修正3 值越大離門越近 #68
 CRMIN           = 80  # red door 前後修正3 值越大離門越近 #68  
@@ -322,6 +324,9 @@ class Normal_Obs_Parameter: #計算各種深度
         self.deep_sum_l = 0
         self.deep_sum_r = 0
         self.yellow_through = False
+        self.yellow_cross_state = "idle"  # idle / crossing / imu_fix / done
+        self.yellow_front_count = 0
+        self.yellow_last_frame = -1
         self.yellow_move = False
         self.yellow_size = False
         self.center_deep_y = 0
@@ -411,19 +416,31 @@ class Normal_Obs_Parameter: #計算各種深度
             x_boundary = 0
 
         # ---------------- 黃色通道座標邏輯 ----------------
-        Y_XMax1, Y_XMin1 = 0, 0
-        Y_XMin2, Y_XMax2 = 0, 0
-        yyyy= send.object_x_max[1]
-        yellow_count = len(yyyy)
-        if yellow_count >= 1:
-            Y_XMax1 = yyyy[0]
-            Y_XMin1 = yyyy[0]
-        if yellow_count >= 2:
-            Y_XMin2 = yyyy[1]
-            Y_XMax2 = yyyy[1]
+        # 同一索引的 x_min / x_max 須對應同一黃色物件。
+        yellow_x_min = send.object_x_min[1]
+        yellow_x_max = send.object_x_max[1]
+        yellow_coords_valid = len(yellow_x_min) >= 2 and len(yellow_x_max) >= 2
 
-        self.yellow_rightside = max(Y_XMin1, Y_XMin2)
-        self.yellow_leftside = min(Y_XMax1, Y_XMax2)
+        Y_XMin1 = Y_XMax1 = 0
+        Y_XMin2 = Y_XMax2 = 0
+        self.yellow_leftside = 0
+        self.yellow_rightside = 0
+
+        if yellow_coords_valid:
+            yellow_objects = [
+                (yellow_x_min[0], yellow_x_max[0]),
+                (yellow_x_min[1], yellow_x_max[1]),
+            ]
+            yellow_coords_valid = all(
+                x_min <= x_max for x_min, x_max in yellow_objects
+            )
+            if yellow_coords_valid:
+                yellow_objects.sort(key=lambda obj: (obj[0] + obj[1]) / 2)
+                # 保留後續變數用途：1 為右側物件，2 為左側物件。
+                Y_XMin2, Y_XMax2 = yellow_objects[0]
+                Y_XMin1, Y_XMax1 = yellow_objects[1]
+                self.yellow_leftside = Y_XMax2
+                self.yellow_rightside = Y_XMin1
 
         has_yellow_objs = len(send.object_sizes[1]) >= 2
         is_walkway = False
@@ -433,7 +450,11 @@ class Normal_Obs_Parameter: #計算各種深度
                  is_walkway = True
         self.yellow_size = is_walkway
 
-        if send.color_counts[1] == 2 and (not strategy.turn_head_flag) and self.yellow_size:
+        if (send.color_counts[1] == 2
+                and (not strategy.turn_head_flag)
+                and self.yellow_size
+                and yellow_coords_valid
+                and self.yellow_cross_state not in ("imu_fix", "done")):
             self.YY_2 = True
             self.yellow_center = (self.yellow_rightside + self.yellow_leftside) / 2
             self.yellow_erro = self.yellow_center - 160
@@ -441,9 +462,10 @@ class Normal_Obs_Parameter: #計算各種深度
             yellow_right_center = (Y_XMax1 + Y_XMin1) / 2
             yellow_left_center = (Y_XMax2 + Y_XMin2) / 2
 
-            if abs(self.yellow_rightside - self.yellow_leftside) < YY_WALKWAY:
+            yellow_gap = self.yellow_rightside - self.yellow_leftside
+            if yellow_gap <= 0 or yellow_gap < YY_WALKWAY:
                 status.yellow_state = "通道不夠大"
-                self.yellow_move = False    
+                self.yellow_move = False  # 通道變窄後，交回原本的一般避障判斷
                 self.YY_small = True
                 if (yellow_right_center > 160) and (yellow_left_center > 160):
                     status.yellow_line = "線在右"
@@ -468,6 +490,10 @@ class Normal_Obs_Parameter: #計算各種深度
                     self.yellow_move = True
                     status.yellow_state = "通道夠大 右平移"
                 elif abs(send.imu_rpy[2]) <= 5:
+                    if not self.yellow_through and self.yellow_cross_state == "idle":
+                        self.yellow_front_count = 0
+                        self.yellow_last_frame = deep.frame_seq
+                        self.yellow_cross_state = "crossing"
                     status.yellow_state = "直走"
                     self.deep_x = 0
                     self.yellow_through = True
@@ -482,7 +508,7 @@ class Normal_Obs_Parameter: #計算各種深度
                         self.line_at_right = True
                         self.line_at_left = False
         else:
-            self.yellow_move = False    
+            self.yellow_move = False  # 通道條件失效，不沿用上一次的平移要求
             self.YY_2 = False
             self.YY_small = False
             status.yellow_line = ""
@@ -557,7 +583,7 @@ class RobotStatus:
         
         # self.yellow_leftside  = self.image.yellow_leftside
         # self.yellow_rightside = self.image.yellow_rightside
-        self.yellow_walkway     = abs(self.image.yellow_rightside - self.image.yellow_leftside)
+        self.yellow_walkway     = max(0, self.image.yellow_rightside - self.image.yellow_leftside)
         # self.yellow_erro      = self.image.yellow_center-YY_ERRO if self.image.YY_2 else 0
 
         # self.yellow_line      = "無線" #線在左 線在右
@@ -1323,9 +1349,50 @@ class Obs(Node): #各種避障動作
             
             self.imu_ok = True
 
+    def yellow_cross_step(self):
+        """True 表示本次由穿越或回正處理；False 表示交回一般避障。"""
+        image = self.image
+
+        if image.yellow_cross_state == "crossing":
+            frame_seq = deep.frame_seq
+            if frame_seq != image.yellow_last_frame:
+                image.yellow_last_frame = frame_seq
+                front_deep = min(deep.aa[14:19])
+                if front_deep < YELLOW_FRONT_DEEP:
+                    image.yellow_front_count += 1
+                else:
+                    image.yellow_front_count = 0
+
+            if image.yellow_front_count >= YELLOW_FRONT_FRAMES:
+                image.yellow_cross_state = "imu_fix"
+                image.yellow_move = False
+                image.yy = False
+                self.walk.face_imu = 0
+            else:
+                self.status.obs_action = "黃黃通道 穿越直走"
+                self.walk.move('small_forward')
+                return True
+
+        if image.yellow_cross_state == "imu_fix":
+            self.status.obs_action = "黃黃通道 出口回正"
+            if abs(send.imu_rpy[2] - self.walk.face_imu) > 2:
+                self.walk.move('imu_fix')
+                return True
+
+            image.yellow_cross_state = "done"
+            image.yellow_move = False
+            image.yy = False
+            image.line_at_left = False
+            image.line_at_right = False
+            self.imu_ok = True
+            image.calculate()
+            return False
+
+        return False
+
     def initt(self):
         self.image.line_at_right    = False
-        self.line_at_right_single   = False 
+        self.line_at_right_single   = False
         self.image.line_at_left     = False
         self.line_at_left_single    = False
         self.image.yy               = False
@@ -1338,7 +1405,10 @@ class Obs(Node): #各種避障動作
         status.turnHead_state       = ""
         status.turnHead_line_at     = ""
         self.image.yellow_move      = False
-        self.image.yellow_through   = False
+        self.image.yellow_through   = False  # 每輪重設；同一輪內保留通過狀態
+        self.image.yellow_cross_state = "idle"
+        self.image.yellow_front_count = 0
+        self.image.yellow_last_frame = -1
         self.imu_ok                 = False
         self.need_imu_back          = True
         self.door_at_left           = False
@@ -1414,9 +1484,16 @@ class Obs(Node): #各種避障動作
                     self.preturn_right = False
                 # print("obs_action",status.obs_action)
                 if self.image.at_reddoor_flag: #進紅門
+                    if self.image.yellow_cross_state in ("crossing", "imu_fix"):
+                        self.image.yellow_cross_state = "done"
+                        self.image.yellow_move = False
+                        self.image.yy = False
                     status.obs_action = "紅門"
                     self.red_door()
                     pass
+
+                elif self.yellow_cross_step():
+                    pass  # 穿越與出口回正期間，不進入一般避障
 
                 else: # 進一般避障
                     status.obs_action = "一般避障"

@@ -43,6 +43,7 @@ class deep_calculate(Node):
         self.degree = 0
         self.red_width = 0
         self.Y_Dy = 24
+        self.frame_seq = 0  # 完成深度計算的影像序號
 
     def convert(self, imgmsg):
         try:
@@ -141,7 +142,7 @@ class deep_calculate(Node):
             else:
                 self.slope = (self.Ymin - self.y1) / (self.Xmin - self.x1)
 
-            self.degree = int(math.degrees(math.atan(self.slope)))  #!
+            self.degree = int(math.degrees(math.atan(self.slope)))
 
         self.first_red = True
         self.b = True
@@ -179,6 +180,7 @@ class deep_calculate(Node):
                     break
 
         self.ba = self.B_Deep_Matrix
+        self.frame_seq += 1
 
 def main(args=None):
     rclpy.init(args=args)
